@@ -14,6 +14,10 @@ export function ImageCountPanel({
 }) {
   return (
     <div className="space-y-3">
+      <div className="space-y-1">
+        <h3 className="text-lg font-semibold">AI-Zählvorschlag</h3>
+        <p className="text-sm text-ink/68">Vision-Ergebnis nur als Vorschlag, ohne automatische Bestandsbuchung.</p>
+      </div>
       <UploadDropzone label="Bild fuer AI-Zaehlevorschlag hochladen" onFile={onFile} />
       {result ? (
         <Card>

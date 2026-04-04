@@ -9,7 +9,11 @@ import { Input } from "@/components/ui/input";
 export function ReservationForm({ onSubmit }: { onSubmit?: (values: { quantity: number; target_label: string }) => void }) {
   const { register, handleSubmit } = useForm<{ quantity: number; target_label: string }>();
   return (
-    <Card>
+    <Card className="space-y-4">
+      <div>
+        <h3 className="text-lg font-semibold">Reservierung anlegen</h3>
+        <p className="mt-1 text-sm text-ink/68">Reduziert nur den verfügbaren Bestand, nicht den physischen Lagerbestand.</p>
+      </div>
       <form className="space-y-3" onSubmit={handleSubmit((values) => onSubmit?.(values))}>
         <Input placeholder="Menge" type="number" step="0.001" {...register("quantity", { valueAsNumber: true })} />
         <Input placeholder="Ziel" {...register("target_label", { required: true })} />

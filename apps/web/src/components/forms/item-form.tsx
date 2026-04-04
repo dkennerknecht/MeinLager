@@ -47,7 +47,7 @@ export function ItemForm({
         <Input placeholder="Name" {...register("name", { required: true })} />
         <Input placeholder="Hersteller" {...register("manufacturer")} />
         <Input placeholder="Beschreibung" {...register("description")} />
-        <select className={selectClassName} {...register("category_id")}>
+        <select aria-label="Kategorie" className={selectClassName} {...register("category_id")}>
           <option value="">Kategorie waehlen</option>
           {categories.map((category) => (
             <option key={category.id} value={category.id}>
@@ -55,7 +55,7 @@ export function ItemForm({
             </option>
           ))}
         </select>
-        <select className={selectClassName} {...register("item_type_id")}>
+        <select aria-label="Typ" className={selectClassName} {...register("item_type_id")}>
           <option value="">Typ waehlen</option>
           {itemTypes.map((itemType) => (
             <option key={itemType.id} value={itemType.id}>

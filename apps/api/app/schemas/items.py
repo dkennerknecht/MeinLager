@@ -52,11 +52,11 @@ class ItemListItem(BaseModel):
     current_stock: float
     reserved_stock: float
     available_stock: float
+    storage: StorageAssignmentResponse | None = None
+    missing_required_attributes: list[str] = []
 
 
 class ItemDetailResponse(ItemListItem):
-    storage: StorageAssignmentResponse | None = None
     reservations: list[ReservationResponse] = []
     attribute_values: list[TechnicalFieldValueResponse] = []
-    missing_required_attributes: list[str] = []
     images: list[ItemImageResponse] = []

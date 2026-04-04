@@ -1,8 +1,8 @@
 import { apiFetch, uploadFetch } from "@/lib/api";
 import { ItemDetail, ItemMeta } from "@/features/items/types";
 
-export async function fetchItems() {
-  return apiFetch<ItemDetail[]>("/api/v1/items");
+export async function fetchItems(params?: { q?: string; category_id?: string; manufacturer?: string; limit?: number; offset?: number }) {
+  return apiFetch<ItemDetail[]>("/api/v1/items", { searchParams: params });
 }
 
 export async function fetchMeta() {

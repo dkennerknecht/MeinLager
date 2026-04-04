@@ -36,6 +36,8 @@ def _attribute_value_to_schema(attribute, value, missing: bool) -> TechnicalFiel
 
 def _item_to_list_schema(service: ItemService, item) -> ItemListItem:
     current, reserved, available = service.get_item_stats(str(item.id))
+    assignment = service.repo.get_assignment(str(item.id))
+    _, _, missing = TechnicalFieldService(service.db).resolve_fields_for_item(str(item.id))
     return ItemListItem(
         id=str(item.id),
         name=item.name,
@@ -48,6 +50,13 @@ def _item_to_list_schema(service: ItemService, item) -> ItemListItem:
         current_stock=float(current),
         reserved_stock=float(reserved),
         available_stock=float(available),
+        storage={
+            "location": {"id": str(assignment.location.id), "code": assignment.location.code, "name": assignment.location.name} if assignment and assignment.location else None,
+            "shelf": {"id": str(assignment.shelf.id), "code": assignment.shelf.code, "label": assignment.shelf.code} if assignment and assignment.shelf else None,
+            "drawer": {"id": str(assignment.drawer.id), "code": assignment.drawer.code, "label": assignment.drawer.label} if assignment and assignment.drawer else None,
+            "bin": {"id": str(assignment.bin.id), "code": assignment.bin.code, "label": assignment.bin.label} if assignment and assignment.bin else None,
+        } if assignment else None,
+        missing_required_attributes=missing,
     )
 
 

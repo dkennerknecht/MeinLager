@@ -66,10 +66,10 @@ export function CustomFieldsPanel({
   return (
     <Card>
       <h3 className="mb-2 text-lg font-semibold">{title}</h3>
-      <p className="mb-4 text-sm text-ink/70">Dynamische Attribute werden zentral ueber Attribut-Sets gesteuert und hier pro Artikel gepflegt.</p>
+      <p className="mb-4 text-sm text-ink/70">Dynamische Attribute werden zentral über Attribut-Sets gesteuert und hier pro Artikel gepflegt.</p>
       <div className="space-y-3">
         {attributes.map((attribute) => (
-          <label className="block text-sm" key={attribute.attribute_id}>
+          <label className="block rounded-2xl border border-border/75 bg-surface/70 p-3 text-sm" key={attribute.attribute_id}>
             <span className="mb-1 block font-medium text-ink">
               {attribute.label}
               {attribute.required ? " *" : ""}

@@ -15,6 +15,7 @@ class StorageService:
     def get_overview(self) -> dict:
         locations = self.repo.list_locations()
         shelves = self.repo.list_shelves()
+        drawers = self.repo.list_drawers()
         assignments = self.repo.list_assignments()
         items_by_shelf = defaultdict(list)
         for assignment in assignments:
@@ -26,6 +27,16 @@ class StorageService:
                         "manufacturer": assignment.item.manufacturer,
                     }
                 )
+        drawers_by_shelf = defaultdict(list)
+        for drawer in drawers:
+            drawers_by_shelf[str(drawer.shelf_id)].append(
+                {
+                    "id": str(drawer.id),
+                    "code": drawer.code,
+                    "label": drawer.label,
+                    "name": drawer.label,
+                }
+            )
         shelf_map = defaultdict(list)
         for shelf in shelves:
             shelf_map[str(shelf.location_id)].append(
@@ -35,6 +46,7 @@ class StorageService:
                     "label": shelf.code,
                     "level_code": shelf.level_code,
                     "row_code": shelf.row_code,
+                    "drawers": drawers_by_shelf[str(shelf.id)],
                     "items": items_by_shelf[str(shelf.id)],
                 }
             )
@@ -50,12 +62,14 @@ class StorageService:
         if not shelf:
             raise api_error(404, "STORAGE_SHELF_NOT_FOUND", "Shelf not found.")
         assignments = [a for a in self.repo.list_assignments() if a.shelf_id == shelf.id]
+        drawers = [drawer for drawer in self.repo.list_drawers() if drawer.shelf_id == shelf.id]
         return {
             "id": str(shelf.id),
             "code": shelf.code,
             "label": shelf.code,
             "level_code": shelf.level_code,
             "row_code": shelf.row_code,
+            "drawers": [{"id": str(drawer.id), "code": drawer.code, "label": drawer.label, "name": drawer.label} for drawer in drawers],
             "items": [
                 {"item_id": str(a.item.id), "item_name": a.item.name, "manufacturer": a.item.manufacturer} for a in assignments if a.item
             ],
@@ -70,6 +84,7 @@ class StorageService:
             "id": str(drawer.id),
             "code": drawer.code,
             "label": drawer.label,
+            "drawers": [],
             "items": [
                 {"item_id": str(a.item.id), "item_name": a.item.name, "manufacturer": a.item.manufacturer} for a in assignments if a.item
             ],

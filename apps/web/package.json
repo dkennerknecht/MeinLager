@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start -p 3000",
     "test": "vitest run --environment jsdom",
+    "test:e2e": "playwright test",
     "lint": "tsc --noEmit"
   },
   "dependencies": {

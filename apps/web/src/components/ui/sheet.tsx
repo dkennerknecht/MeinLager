@@ -1,12 +1,45 @@
+"use client";
+
 import { ReactNode } from "react";
+import { X } from "lucide-react";
 
 import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
-export function Sheet({ title, children }: { title: string; children: ReactNode }) {
+export function Sheet({
+  title,
+  children,
+  open = true,
+  onClose,
+  className
+}: {
+  title: string;
+  children: ReactNode;
+  open?: boolean;
+  onClose?: () => void;
+  className?: string;
+}) {
+  if (!open) {
+    return null;
+  }
   return (
-    <Card className="space-y-4 bg-surface">
-      <h3 className="text-base font-semibold">{title}</h3>
-      {children}
-    </Card>
+    <div className="fixed inset-0 z-50 flex bg-ink/28 backdrop-blur-[2px] md:hidden">
+      <div className="ml-auto w-[88vw] max-w-sm p-3">
+        <Card className={cn("h-full space-y-4 overflow-y-auto bg-[#f6f3ee]", className)}>
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-base font-semibold">{title}</h3>
+            <button
+              aria-label="Navigation schliessen"
+              className="rounded-full border border-border bg-white p-2 text-ink"
+              onClick={onClose}
+              type="button"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          {children}
+        </Card>
+      </div>
+    </div>
   );
 }

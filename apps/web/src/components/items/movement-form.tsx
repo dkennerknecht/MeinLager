@@ -11,7 +11,11 @@ export function MovementForm({ onSubmit }: { onSubmit?: (values: { quantity: num
     defaultValues: { movement_type: "IN", reason: "MANUAL" }
   });
   return (
-    <Card>
+    <Card className="space-y-4">
+      <div>
+        <h3 className="text-lg font-semibold">Bestandsbewegung</h3>
+        <p className="mt-1 text-sm text-ink/68">Bucht Wareneingang, Entnahme oder Korrektur als signed delta.</p>
+      </div>
       <form className="space-y-3" onSubmit={handleSubmit((values) => onSubmit?.(values))}>
         <Input placeholder="Menge" type="number" step="0.001" {...register("quantity", { valueAsNumber: true })} />
         <Input placeholder="Typ (IN/OUT/CORRECTION)" {...register("movement_type")} />

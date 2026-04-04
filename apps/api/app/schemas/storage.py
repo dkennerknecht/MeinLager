@@ -52,6 +52,7 @@ class StorageNodeResponse(BaseModel):
     label: str | None = None
     level_code: str | None = None
     row_code: str | None = None
+    drawers: list[StorageRef] = []
     items: list[StorageContentItem] = []
 
 
