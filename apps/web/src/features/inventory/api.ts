@@ -1,0 +1,35 @@
+import { apiFetch, uploadFetch } from "@/lib/api";
+import { InventoryFinalizeResponse, InventorySession } from "@/features/inventory/types";
+
+export function fetchInventorySessions() {
+  return apiFetch<InventorySession[]>("/api/v1/inventory/sessions");
+}
+
+export function fetchInventorySession(id: string) {
+  return apiFetch<InventorySession>(`/api/v1/inventory/sessions/${id}`);
+}
+
+export function createInventorySession(payload: { name: string; scope_type?: string; scope_ref_id?: string }) {
+  return apiFetch<InventorySession>("/api/v1/inventory/sessions", { method: "POST", body: JSON.stringify(payload) });
+}
+
+export function addInventoryRows(sessionId: string, payload: Array<{ item_id: string; note?: string }>) {
+  return apiFetch<InventorySession>(`/api/v1/inventory/sessions/${sessionId}/rows`, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function updateInventoryRow(rowId: string, payload: { counted_stock?: number; note?: string; status?: string }) {
+  return apiFetch(`/api/v1/inventory/rows/${rowId}`, { method: "PATCH", body: JSON.stringify(payload) });
+}
+
+export function finalizeInventorySession(sessionId: string) {
+  return apiFetch<InventoryFinalizeResponse>(`/api/v1/inventory/sessions/${sessionId}/finalize`, { method: "POST" });
+}
+
+export function countInventoryRowFromImage(rowId: string, file: File) {
+  const formData = new FormData();
+  formData.append("file", file);
+  return uploadFetch(`/api/v1/inventory/rows/${rowId}/ai-count`, formData);
+}

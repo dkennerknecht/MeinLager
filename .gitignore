@@ -188,6 +188,21 @@ cython_debug/
 #  you could uncomment the following to ignore the entire vscode folder
 # .vscode/
 
+# Node / Next
+node_modules/
+.next/
+coverage/
+playwright-report/
+test-results/
+
+# MeinLager runtime data
+data/
+apps/api/uploads/
+apps/web/.turbo/
+pnpm-lock.yaml
+package-lock.json
+yarn.lock
+
 # Ruff stuff:
 .ruff_cache/
 
