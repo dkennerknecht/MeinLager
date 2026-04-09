@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     upload_dir: str = "/data/uploads"
     attachment_dir: str = "/data/attachments"
     backup_dir: str = "/data/backups"
+    backup_retention_days: int = 30
     max_upload_size_mb: int = 10
     max_item_images_per_item: int = 10
     oidc_issuer: str | None = None

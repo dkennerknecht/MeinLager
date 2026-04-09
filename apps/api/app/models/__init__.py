@@ -1,5 +1,6 @@
 from app.models.ai import AiCountRun, AiCountRunStatus
 from app.models.audit import AuditLog
+from app.models.backup import BackupOperationLock, BackupSnapshot, BackupSnapshotKind, BackupSnapshotStatus, RestoreRun, RestoreRunStatus
 from app.models.category import Category, ItemType
 from app.models.custom_fields import (
     CustomField,
@@ -49,6 +50,10 @@ __all__ = [
     "AttributeSet",
     "AttributeSetAssignment",
     "AuditLog",
+    "BackupOperationLock",
+    "BackupSnapshot",
+    "BackupSnapshotKind",
+    "BackupSnapshotStatus",
     "CatalogNormalizationMode",
     "Category",
     "CustomField",
@@ -74,6 +79,8 @@ __all__ = [
     "ReservationCustomFieldValue",
     "ReservationStatus",
     "ReservationTargetType",
+    "RestoreRun",
+    "RestoreRunStatus",
     "Role",
     "StockMovement",
     "StockMovementType",

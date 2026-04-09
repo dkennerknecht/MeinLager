@@ -1,13 +1,16 @@
 from io import BytesIO
 from pathlib import Path
-from datetime import datetime
+import time
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 
 from app.core.config import settings
+from app.models.backup import BackupOperationLock, BackupSnapshotKind
 from app.core.security import hash_password, normalize_email
 from app.models.role import Role, UserRole
 from app.models.user import User
+from app.services.backup_restore_service import BackupRestoreService
 
 
 def create_item(client):
@@ -26,6 +29,30 @@ def create_item(client):
     )
     assert response.status_code == 200, response.text
     return response.json()
+
+
+def wait_for_snapshot_completion(admin_client, snapshot_id: str, timeout_seconds: float = 5.0):
+    deadline = time.time() + timeout_seconds
+    while time.time() < deadline:
+        response = admin_client.get(f"/api/v1/admin/backups/{snapshot_id}")
+        assert response.status_code == 200, response.text
+        payload = response.json()
+        if payload["status"] in {"SUCCESS", "FAILED"}:
+            return payload
+        time.sleep(0.05)
+    raise AssertionError(f"Backup snapshot {snapshot_id} did not finish in time.")
+
+
+def wait_for_restore_completion(admin_client, run_id: str, timeout_seconds: float = 8.0):
+    deadline = time.time() + timeout_seconds
+    while time.time() < deadline:
+        response = admin_client.get(f"/api/v1/admin/backups/restore-runs/{run_id}")
+        assert response.status_code == 200, response.text
+        payload = response.json()
+        if payload["status"] in {"SUCCESS", "FAILED"}:
+            return payload
+        time.sleep(0.05)
+    raise AssertionError(f"Restore run {run_id} did not finish in time.")
 
 def test_login_success(client):
     response = client.post("/api/v1/auth/login", json={"email": "admin@example.com", "password": "secret"})
@@ -86,6 +113,81 @@ def test_admin_can_manage_local_users(admin_client, db_session):
 def test_non_admin_cannot_access_admin_users(writer_client):
     response = writer_client.get("/api/v1/admin/users")
     assert response.status_code == 403
+
+
+def test_non_admin_cannot_access_backup_restore_endpoints(writer_client):
+    assert writer_client.get("/api/v1/admin/backups").status_code == 403
+    assert writer_client.post("/api/v1/admin/backups").status_code == 403
+
+
+def test_admin_can_create_list_and_download_backup(admin_client):
+    create_response = admin_client.post("/api/v1/admin/backups")
+    assert create_response.status_code == 200, create_response.text
+    snapshot = create_response.json()["snapshot"]
+    assert snapshot["kind"] == "MANUAL"
+
+    finished_snapshot = wait_for_snapshot_completion(admin_client, snapshot["id"])
+    assert finished_snapshot["status"] == "SUCCESS", finished_snapshot
+    assert finished_snapshot["file_path"]
+    assert finished_snapshot["sha256"]
+    backup_file = Path(settings.backup_dir) / finished_snapshot["file_path"]
+    assert backup_file.exists()
+    assert backup_file.stat().st_size > 0
+
+    list_response = admin_client.get("/api/v1/admin/backups")
+    assert list_response.status_code == 200, list_response.text
+    assert any(entry["id"] == snapshot["id"] for entry in list_response.json())
+
+    download_response = admin_client.get(f"/api/v1/admin/backups/{snapshot['id']}/download")
+    assert download_response.status_code == 200, download_response.text
+    assert len(download_response.content) > 0
+
+
+def test_restore_creates_pre_restore_snapshot(admin_client):
+    create_response = admin_client.post("/api/v1/admin/backups")
+    assert create_response.status_code == 200, create_response.text
+    target_snapshot = wait_for_snapshot_completion(admin_client, create_response.json()["snapshot"]["id"])
+    assert target_snapshot["status"] == "SUCCESS"
+
+    restore_response = admin_client.post(f"/api/v1/admin/backups/{target_snapshot['id']}/restore")
+    assert restore_response.status_code == 200, restore_response.text
+    restore_run = restore_response.json()["restore_run"]
+    finished_restore = wait_for_restore_completion(admin_client, restore_run["id"])
+    assert finished_restore["status"] == "SUCCESS", finished_restore
+    assert finished_restore["pre_restore_snapshot_id"]
+
+    snapshots = admin_client.get("/api/v1/admin/backups").json()
+    pre_restore_snapshot = next(
+        entry for entry in snapshots if entry["id"] == finished_restore["pre_restore_snapshot_id"]
+    )
+    assert pre_restore_snapshot["kind"] == "PRE_RESTORE"
+    assert pre_restore_snapshot["source_snapshot_id"] == target_snapshot["id"]
+    assert pre_restore_snapshot["status"] == "SUCCESS"
+
+
+def test_parallel_backup_starts_are_blocked(admin_client, db_session):
+    lock_row = db_session.get(BackupOperationLock, 1)
+    if not lock_row:
+        lock_row = BackupOperationLock(id=1, is_locked=True, operation="BACKUP", operation_id="manual-test", locked_at=datetime.now(UTC))
+        db_session.add(lock_row)
+    else:
+        lock_row.is_locked = True
+        lock_row.operation = "BACKUP"
+        lock_row.operation_id = "manual-test"
+        lock_row.locked_at = datetime.now(UTC)
+    db_session.commit()
+
+    blocked_response = admin_client.post("/api/v1/admin/backups")
+    assert blocked_response.status_code == 409, blocked_response.text
+    assert blocked_response.json()["error"]["code"] == "BACKUP_OPERATION_LOCKED"
+
+
+def test_scheduled_backup_is_marked_as_scheduled(db_session, admin_client):
+    scheduled_snapshot = BackupRestoreService(db_session).create_scheduled_backup_sync()
+    assert scheduled_snapshot.kind == BackupSnapshotKind.SCHEDULED
+
+    snapshots = admin_client.get("/api/v1/admin/backups").json()
+    assert any(entry["id"] == str(scheduled_snapshot.id) and entry["kind"] == "SCHEDULED" for entry in snapshots)
 
 
 def test_deactivated_user_cannot_login(client):

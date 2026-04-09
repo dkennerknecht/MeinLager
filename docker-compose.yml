@@ -28,6 +28,7 @@ services:
       UPLOAD_DIR: ${UPLOAD_DIR}
       ATTACHMENT_DIR: ${ATTACHMENT_DIR}
       BACKUP_DIR: ${BACKUP_DIR}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
       MAX_UPLOAD_SIZE_MB: ${MAX_UPLOAD_SIZE_MB}
       OIDC_ISSUER: ${OIDC_ISSUER}
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID}
@@ -42,6 +43,7 @@ services:
         condition: service_healthy
     volumes:
       - meinlager-uploads:${UPLOAD_DIR}
+      - meinlager-backups:${BACKUP_DIR}
     ports:
       - "${API_PORT:-8000}:8000"
 
@@ -63,3 +65,4 @@ services:
 volumes:
   meinlager-postgres-data:
   meinlager-uploads:
+  meinlager-backups:

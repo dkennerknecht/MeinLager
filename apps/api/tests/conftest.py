@@ -40,6 +40,8 @@ app.dependency_overrides[get_db] = override_get_db
 @pytest.fixture(autouse=True)
 def setup_database(tmp_path):
     settings.upload_dir = str(tmp_path / "uploads")
+    settings.backup_dir = str(tmp_path / "backups")
+    settings.backup_retention_days = 30
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     db = TestingSessionLocal()

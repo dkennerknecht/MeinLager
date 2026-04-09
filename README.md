@@ -32,6 +32,8 @@ Wichtige Variablen:
 - `APP_BASE_URL`
 - `API_BASE_URL`
 - `UPLOAD_DIR`
+- `BACKUP_DIR`
+- `BACKUP_RETENTION_DAYS`
 - `MAX_UPLOAD_SIZE_MB`
 - `OPENAI_API_KEY`
 - `ADMIN_EMAIL`
@@ -50,6 +52,7 @@ Wenn `ADMIN_EMAIL` und `ADMIN_PASSWORD` gesetzt sind, legt der Seed einen Admin-
 - Nginx-Konfiguration: [infra/docker/nginx/meinlager.conf](/Users/dkennerknecht/MeinLager/infra/docker/nginx/meinlager.conf)
 - Deployment-Skript: [infra/scripts/deploy.sh](/Users/dkennerknecht/MeinLager/infra/scripts/deploy.sh)
 - Bootstrap-Skript: [infra/scripts/bootstrap.sh](/Users/dkennerknecht/MeinLager/infra/scripts/bootstrap.sh)
+- Daily-Backup-Skript (Cron): [infra/scripts/backup_daily.sh](/Users/dkennerknecht/MeinLager/infra/scripts/backup_daily.sh)
 
 ## Hinweise
 
