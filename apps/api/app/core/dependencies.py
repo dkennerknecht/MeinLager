@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.errors import FORBIDDEN, UNAUTHORIZED
+from app.core.roles import has_required_role
 from app.core.security import read_session_token
 from app.models.user import User
 from app.repositories.user_repository import UserRepository
@@ -26,8 +27,7 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
 def require_role(role_name: str) -> Callable:
     def dependency(user: User = Depends(get_current_user)) -> User:
         roles = {role.name for role in user.roles}
-        allowed = {"READ": {"READ", "WRITE", "ADMIN"}, "WRITE": {"WRITE", "ADMIN"}, "ADMIN": {"ADMIN"}}
-        if roles.isdisjoint(allowed[role_name]):
+        if not has_required_role(roles, role_name):
             raise FORBIDDEN()
         return user
 

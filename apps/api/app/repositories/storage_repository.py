@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.storage import ItemStorageAssignment, StorageBin, StorageDrawer, StorageLocation, StorageShelf
+from app.models.item import Item
 
 
 class StorageRepository:
@@ -24,7 +25,7 @@ class StorageRepository:
 
     def list_assignments(self) -> list[ItemStorageAssignment]:
         stmt = select(ItemStorageAssignment).options(
-            joinedload(ItemStorageAssignment.item),
+            joinedload(ItemStorageAssignment.item).joinedload(Item.images),
             joinedload(ItemStorageAssignment.location),
             joinedload(ItemStorageAssignment.shelf),
             joinedload(ItemStorageAssignment.drawer),

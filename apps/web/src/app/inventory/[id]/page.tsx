@@ -8,6 +8,7 @@ import { useParams } from "next/navigation";
 
 import { InventoryRowEditor } from "@/components/inventory/inventory-row-editor";
 import { UploadDropzone } from "@/components/ui/upload-dropzone";
+import { AnchoredErrorNotice } from "@/components/ui/anchored-error-notice";
 import { ConfirmAction } from "@/components/ui/confirm-action";
 import { DataRow } from "@/components/ui/data-row";
 import { PageHeader } from "@/components/ui/page-header";
@@ -70,10 +71,10 @@ export default function InventoryDetailPage() {
         title={data.name}
         subtitle="Inventur-Detail"
         description={`Status: ${data.status}`}
-        meta={[`${data.rows.length} Rows`, `${changedRows} Abweichungen`]}
+        meta={[`${data.rows.length} Zeilen`, `${changedRows} Abweichungen`]}
         action={
           <ConfirmAction
-            label="Finalize"
+            label="Finalisieren"
             onConfirm={() => {
               if (window.confirm("Inventur wirklich finalisieren?")) {
                 finalizeMutation.mutate();
@@ -83,21 +84,20 @@ export default function InventoryDetailPage() {
         }
       />
       <div className="grid gap-4 md:grid-cols-3">
-        <StatCard icon={ClipboardCheck} label="Rows" tone="accent" value={data.rows.length} />
+        <StatCard icon={ClipboardCheck} label="Zeilen" tone="accent" value={data.rows.length} />
         <StatCard icon={ClipboardCheck} label="Geprüft" value={reviewedRows} />
         <StatCard icon={AlertTriangle} label="Delta ≠ 0" tone={changedRows ? "warning" : "default"} value={changedRows} />
       </div>
-      {errorMessage ? <p className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{errorMessage}</p> : null}
       {data.status !== "FINALIZED" ? (
-        <SectionCard description="Artikel in die Session aufnehmen. Expected Stock wird dabei gesnapshottet." icon={ClipboardCheck} title="Rows hinzufügen">
+        <SectionCard description="Artikel in die Inventur aufnehmen. Der erwartete Bestand wird dabei festgehalten." icon={ClipboardCheck} title="Zeilen hinzufügen">
           <div className="flex flex-col gap-3 md:flex-row">
             <select
-              aria-label="Artikel fuer Row"
-              className="w-full rounded-2xl border border-border bg-surface px-4 py-3 text-sm text-ink outline-none"
+              aria-label="Artikel für Inventurzeile"
+              className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm text-ink outline-hidden transition focus:border-accent/45 focus:bg-surface-strong"
               onChange={(event) => setSelectedItemId(event.target.value)}
               value={selectedItemId}
             >
-              <option value="">Artikel fuer Row waehlen</option>
+              <option value="">Artikel für Inventurzeile wählen</option>
               {(items ?? []).map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name}
@@ -105,20 +105,20 @@ export default function InventoryDetailPage() {
               ))}
             </select>
             <button
-              className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+              className="rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-accent-contrast shadow-sm disabled:opacity-50"
               disabled={!selectedItemId || addRowMutation.isPending}
               onClick={() => addRowMutation.mutate(selectedItemId)}
               type="button"
             >
-              Row hinzufügen
+              Zeile hinzufügen
             </button>
           </div>
         </SectionCard>
       ) : null}
-      <SectionCard description="Jede Row zeigt Erwartungswert, Zählergebnis, Delta und den aktuellen Bearbeitungsstatus." icon={ClipboardCheck} title="Rows">
-        <div className="space-y-4">
-          {data.rows.map((row) => (
-            <div className="rounded-[28px] border border-border/85 bg-white/90 p-5 shadow-panel" key={row.id}>
+      <SectionCard description="Jede Zeile zeigt Erwartungswert, Zählergebnis, Delta und den aktuellen Bearbeitungsstatus." icon={ClipboardCheck} title="Zeilen">
+          <div className="space-y-4">
+            {data.rows.map((row) => (
+            <div className="rounded-2xl border border-border bg-surface p-5 shadow-panel" key={row.id}>
               <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                 <div>
                   <h2 className="text-lg font-semibold">{row.item_name}</h2>
@@ -138,19 +138,19 @@ export default function InventoryDetailPage() {
                       setErrorMessage(null);
                       await invalidate();
                     } catch (error) {
-                      setErrorMessage(error instanceof Error ? error.message : "Row konnte nicht gespeichert werden.");
+                      setErrorMessage(error instanceof Error ? error.message : "Zeile konnte nicht gespeichert werden.");
                     }
                   }}
                 />
                 {data.status !== "FINALIZED" ? (
                   <SectionCard
-                    className="bg-surface/55"
-                    description="Optionaler Bild-Upload für einen AI-Zählvorschlag auf dieser Row."
+                    className="rounded-xl border border-border bg-surface-strong shadow-none"
+                    description="Optionaler Bild-Upload für einen KI-Zählvorschlag auf dieser Zeile."
                     icon={ScanSearch}
-                    title="AI-Vorschlag"
+                    title="KI-Vorschlag"
                   >
                     <UploadDropzone
-                      label="AI-Zaehlevorschlag fuer diese Row"
+                      label="KI-Zählvorschlag für diese Zeile"
                       onFile={(file) => {
                         countInventoryRowFromImage(row.id, file)
                           .then((result) => {
@@ -169,13 +169,13 @@ export default function InventoryDetailPage() {
                     ) : null}
                   </SectionCard>
                 ) : (
-                  <div className="rounded-3xl border border-border/80 bg-surface/55 p-4 text-sm text-ink/68">
-                    Nach der Finalisierung ist die Inventur readonly. Weitere AI-Vorschläge oder Row-Änderungen sind gesperrt.
+                  <div className="rounded-xl border border-border bg-surface-strong p-4 text-sm text-ink/68">
+                    Nach der Finalisierung ist die Inventur schreibgeschützt. Weitere KI-Vorschläge oder Zeilenänderungen sind gesperrt.
                   </div>
                 )}
               </div>
               {row.note ? (
-                <div className="mt-4 rounded-2xl border border-border/75 bg-surface/55 px-4 py-3 text-sm text-ink/72">
+                <div className="mt-4 rounded-xl border border-border bg-surface-strong px-4 py-3 text-sm text-ink/72">
                   Notiz: {row.note}
                 </div>
               ) : null}
@@ -183,6 +183,7 @@ export default function InventoryDetailPage() {
           ))}
         </div>
       </SectionCard>
+      <AnchoredErrorNotice message={errorMessage} />
     </div>
   );
 }

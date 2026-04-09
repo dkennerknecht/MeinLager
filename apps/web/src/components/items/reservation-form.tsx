@@ -15,7 +15,7 @@ export function ReservationForm({ onSubmit }: { onSubmit?: (values: { quantity: 
         <p className="mt-1 text-sm text-ink/68">Reduziert nur den verfügbaren Bestand, nicht den physischen Lagerbestand.</p>
       </div>
       <form className="space-y-3" onSubmit={handleSubmit((values) => onSubmit?.(values))}>
-        <Input placeholder="Menge" type="number" step="0.001" {...register("quantity", { valueAsNumber: true })} />
+        <Input placeholder="Menge" type="number" inputMode="numeric" min="1" step="1" {...register("quantity", { valueAsNumber: true })} />
         <Input placeholder="Ziel" {...register("target_label", { required: true })} />
         <Button type="submit">Reservieren</Button>
       </form>

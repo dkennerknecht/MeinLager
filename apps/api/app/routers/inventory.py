@@ -43,18 +43,18 @@ def _session_to_schema(session) -> InventorySessionResponse:
 
 
 @router.get("/sessions", response_model=list[InventorySessionResponse])
-def list_sessions(db: Session = Depends(get_db), _=Depends(require_role("READ"))):
+def list_sessions(db: Session = Depends(get_db), _=Depends(require_role("VIEWER"))):
     return [_session_to_schema(session) for session in InventoryService(db).list_sessions()]
 
 
 @router.post("/sessions", response_model=InventorySessionResponse)
-def create_session(payload: InventorySessionCreate, db: Session = Depends(get_db), user=Depends(require_role("WRITE"))):
+def create_session(payload: InventorySessionCreate, db: Session = Depends(get_db), user=Depends(require_role("EDITOR"))):
     session = InventoryService(db).create_session(payload.name, payload.scope_type, payload.scope_ref_id, user)
     return _session_to_schema(session)
 
 
 @router.get("/sessions/{session_id}", response_model=InventorySessionResponse)
-def get_session(session_id: str, db: Session = Depends(get_db), _=Depends(require_role("READ"))):
+def get_session(session_id: str, db: Session = Depends(get_db), _=Depends(require_role("VIEWER"))):
     return _session_to_schema(InventoryService(db).get_session(session_id))
 
 
@@ -63,7 +63,7 @@ def add_rows(
     session_id: str,
     payload: list[InventorySessionRowCreate],
     db: Session = Depends(get_db),
-    _=Depends(require_role("WRITE")),
+    _=Depends(require_role("EDITOR")),
 ):
     session = InventoryService(db).add_rows(session_id, [entry.model_dump() for entry in payload])
     return _session_to_schema(session)
@@ -74,14 +74,14 @@ def update_row(
     row_id: str,
     payload: InventorySessionRowUpdate,
     db: Session = Depends(get_db),
-    _=Depends(require_role("WRITE")),
+    _=Depends(require_role("EDITOR")),
 ):
     row = InventoryService(db).update_row(row_id, payload.model_dump(exclude_unset=True))
     return _row_to_schema(row)
 
 
 @router.post("/sessions/{session_id}/finalize", response_model=InventoryFinalizeResponse)
-def finalize_session(session_id: str, db: Session = Depends(get_db), user=Depends(require_role("WRITE"))):
+def finalize_session(session_id: str, db: Session = Depends(get_db), user=Depends(require_role("EDITOR"))):
     return InventoryFinalizeResponse(**InventoryService(db).finalize_session(session_id, user))
 
 
@@ -90,7 +90,7 @@ async def inventory_row_ai_count(
     row_id: str,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    user=Depends(require_role("WRITE")),
+    user=Depends(require_role("EDITOR")),
 ):
     run = await AiCountService(db).count_from_image(file, actor_user=user, inventory_row_id=row_id)
     return AiCountRunResponse(id=str(run.id), status=run.status, result_count=run.result_count, confidence=run.confidence)

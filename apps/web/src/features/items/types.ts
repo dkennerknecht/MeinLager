@@ -1,6 +1,7 @@
 export type ItemMeta = {
   categories: Array<{ id: string; name: string; icon_name?: string | null }>;
   item_types: Array<{ id: string; name: string; icon_name?: string | null }>;
+  units: Array<{ id?: string; value: string; canonical_value?: string }>;
 };
 
 export type ItemAttributeValue = {
@@ -32,13 +33,35 @@ export type ItemImage = {
   original_name: string;
   mime_type?: string;
   relative_path: string;
+  position?: number;
+};
+
+export type ItemHistoryChange = {
+  field: string;
+  label: string;
+  before?: string | null;
+  after?: string | null;
+};
+
+export type ItemHistoryEntry = {
+  id: string;
+  entry_type: string;
+  occurred_at: string;
+  actor_user_id?: string | null;
+  actor_label?: string | null;
+  title: string;
+  description?: string | null;
+  changes?: ItemHistoryChange[];
+  meta?: Record<string, unknown> | null;
 };
 
 export type ItemDetail = {
   id: string;
   name: string;
+  status: string;
   manufacturer?: string | null;
   description?: string | null;
+  title_image_url?: string | null;
   unit: string;
   minimum_stock?: number | null;
   category_id?: string | null;

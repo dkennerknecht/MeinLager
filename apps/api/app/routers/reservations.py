@@ -26,17 +26,17 @@ def update_reservation(
     reservation_id: str,
     payload: ReservationUpdate,
     db: Session = Depends(get_db),
-    user=Depends(require_role("WRITE")),
+    user=Depends(require_role("EDITOR")),
 ):
     reservation = ReservationService(db).update_reservation(reservation_id, user, **payload.model_dump(exclude_unset=True))
     return _to_schema(reservation)
 
 
 @router.post("/{reservation_id}/release", response_model=ReservationResponse)
-def release_reservation(reservation_id: str, db: Session = Depends(get_db), _=Depends(require_role("WRITE"))):
-    return _to_schema(ReservationService(db).release_reservation(reservation_id))
+def release_reservation(reservation_id: str, db: Session = Depends(get_db), user=Depends(require_role("EDITOR"))):
+    return _to_schema(ReservationService(db).release_reservation(reservation_id, actor_user=user))
 
 
 @router.post("/{reservation_id}/cancel", response_model=ReservationResponse)
-def cancel_reservation(reservation_id: str, db: Session = Depends(get_db), _=Depends(require_role("WRITE"))):
-    return _to_schema(ReservationService(db).cancel_reservation(reservation_id))
+def cancel_reservation(reservation_id: str, db: Session = Depends(get_db), user=Depends(require_role("EDITOR"))):
+    return _to_schema(ReservationService(db).cancel_reservation(reservation_id, actor_user=user))

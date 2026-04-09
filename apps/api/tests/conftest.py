@@ -11,7 +11,7 @@ from app.core.database import Base, get_db
 from app.core.security import hash_password, normalize_email
 from app.main import app
 from app.models.category import Category, ItemType
-from app.models.import_export import SuggestionCatalog
+from app.models.import_export import SuggestionCatalog, SuggestionCatalogValue
 from app.models.role import Role, UserRole
 from app.models.technical_fields import Attribute, AttributeDataType, AttributeSet, AttributeSetAssignment
 from app.models.user import User
@@ -43,9 +43,9 @@ def setup_database(tmp_path):
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     db = TestingSessionLocal()
-    admin_role = Role(name="ADMIN")
-    write_role = Role(name="WRITE")
-    read_role = Role(name="READ")
+    admin_role = Role(name="ADMINISTRATOR")
+    write_role = Role(name="EDITOR")
+    read_role = Role(name="VIEWER")
     db.add_all([admin_role, write_role, read_role])
     db.flush()
 
@@ -61,9 +61,33 @@ def setup_database(tmp_path):
     )
     category = Category(name="Elektronik", icon_name="plug")
     item_type = ItemType(name="Sicherung", icon_name="shield")
-    catalog = SuggestionCatalog(key="colors", label="Colors", normalization_mode="CASE_INSENSITIVE")
-    db.add_all([category, item_type, catalog])
+    color_catalog = SuggestionCatalog(key="colors", label="Colors", normalization_mode="CASE_INSENSITIVE")
+    manufacturer_catalog = SuggestionCatalog(key="manufacturers", label="Manufacturers", normalization_mode="CASE_INSENSITIVE")
+    units_catalog = SuggestionCatalog(key="units", label="Units", normalization_mode="CASE_INSENSITIVE")
+    db.add_all([category, item_type, color_catalog, manufacturer_catalog, units_catalog])
     db.flush()
+    db.add_all(
+        [
+            SuggestionCatalogValue(
+                catalog_id=manufacturer_catalog.id,
+                canonical_value="Waveshare",
+                normalized_value="waveshare",
+                is_active=True,
+            ),
+            SuggestionCatalogValue(
+                catalog_id=units_catalog.id,
+                canonical_value="pcs",
+                normalized_value="pcs",
+                is_active=True,
+            ),
+            SuggestionCatalogValue(
+                catalog_id=units_catalog.id,
+                canonical_value="set",
+                normalized_value="set",
+                is_active=True,
+            ),
+        ]
+    )
     attribute_set = AttributeSet(name="electrical", description="Electrical base attributes")
     db.add(attribute_set)
     db.flush()
@@ -108,3 +132,12 @@ def writer_client(client: TestClient):
     response = client.post("/api/v1/auth/login", json={"email": "writer@example.com", "password": "secret"})
     assert response.status_code == 200
     return client
+
+
+@pytest.fixture
+def db_session():
+    db = TestingSessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()

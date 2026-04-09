@@ -11,10 +11,13 @@ class User(ModelBase, TimestampMixin):
 
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255))
+    avatar_relative_path: Mapped[str | None] = mapped_column(String(512), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    must_change_password: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
 
     user_roles = relationship("UserRole", back_populates="user", cascade="all, delete-orphan")
     identities = relationship("UserIdentity", back_populates="user", cascade="all, delete-orphan")
+    settings = relationship("UserSettings", back_populates="user", cascade="all, delete-orphan", uselist=False)
 
     @property
     def roles(self):

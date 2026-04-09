@@ -28,4 +28,5 @@ class ItemRepository:
         return self.db.scalar(select(ItemStorageAssignment).where(ItemStorageAssignment.item_id == item_id))
 
     def list_images(self, item_id: str) -> list[ItemImage]:
-        return list(self.db.scalars(select(ItemImage).where(ItemImage.item_id == item_id)).all())
+        stmt = select(ItemImage).where(ItemImage.item_id == item_id).order_by(ItemImage.position, ItemImage.created_at)
+        return list(self.db.scalars(stmt).all())

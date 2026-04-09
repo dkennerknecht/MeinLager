@@ -3,24 +3,53 @@
 import { useState } from "react";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { PencilLine } from "lucide-react";
 
+import { AnchoredErrorNotice } from "@/components/ui/anchored-error-notice";
 import { DataRow } from "@/components/ui/data-row";
+import { IconPicker } from "@/components/ui/icon-picker";
+import { useI18n } from "@/components/ui/i18n-provider";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
 import { StatusPill } from "@/components/ui/status-pill";
 import { apiFetch } from "@/lib/api";
 import { useMeta } from "@/features/items/hooks";
-import { addAttributeToSet, assignAttributeSet, createAttributeSet } from "@/features/technical-fields/api";
+import { addAttributeToSet, assignAttributeSet, createAttributeSet, updateAttribute } from "@/features/technical-fields/api";
 import { useAttributeSets } from "@/features/technical-fields/hooks";
-import { getNamedIcon, iconRegistry } from "@/lib/icon-registry";
+import type { AttributeSet } from "@/features/technical-fields/types";
+import { getNamedIcon } from "@/lib/icon-registry";
 
-const inputClassName = "w-full rounded-2xl border border-border bg-surface px-4 py-3 text-sm text-ink outline-none";
+const inputClassName = "w-full rounded-2xl border border-border bg-surface px-4 py-3 text-sm text-ink outline-hidden";
+const attributeDataTypes = ["TEXT", "NUMBER", "BOOLEAN", "SELECT", "MULTISELECT", "DATE"];
+
+type AttributeDraft = {
+  key: string;
+  label: string;
+  data_type: string;
+  required: boolean;
+  position: number;
+  unit: string;
+  help_text: string;
+};
+
+function createAttributeDraft(attribute: AttributeSet["attributes"][number]): AttributeDraft {
+  return {
+    key: attribute.key,
+    label: attribute.label,
+    data_type: attribute.data_type,
+    required: attribute.required,
+    position: attribute.position,
+    unit: attribute.unit ?? "",
+    help_text: attribute.help_text ?? ""
+  };
+}
 
 export default function AdminTechnicalFieldsPage() {
   const queryClient = useQueryClient();
+  const { t } = useI18n();
   const { data } = useAttributeSets();
   const { data: meta } = useMeta();
-  const sets = (data as Array<{ id: string; name: string; attributes: Array<{ id: string; label: string }> }> | undefined) ?? [];
+  const sets = (data as AttributeSet[] | undefined) ?? [];
   const [setName, setSetName] = useState("");
   const [setDescription, setSetDescription] = useState("");
   const [attributeKey, setAttributeKey] = useState("");
@@ -31,6 +60,8 @@ export default function AdminTechnicalFieldsPage() {
   const [itemTypeName, setItemTypeName] = useState("");
   const [itemTypeIcon, setItemTypeIcon] = useState("Package");
   const [assignmentSelection, setAssignmentSelection] = useState<Record<string, { category_id?: string; item_type_id?: string }>>({});
+  const [editingAttributes, setEditingAttributes] = useState<Record<string, AttributeDraft>>({});
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const refresh = async () => {
@@ -50,6 +81,7 @@ export default function AdminTechnicalFieldsPage() {
       setSetDescription("");
       setAttributeKey("");
       setAttributeLabel("");
+      setStatusMessage("Attribut-Set gespeichert.");
       setErrorMessage(null);
       await refresh();
     },
@@ -60,6 +92,7 @@ export default function AdminTechnicalFieldsPage() {
     mutationFn: () => apiFetch("/api/v1/admin/categories", { method: "POST", body: JSON.stringify({ name: categoryName, icon_name: categoryIcon }) }),
     onSuccess: async () => {
       setCategoryName("");
+      setStatusMessage("Kategorie gespeichert.");
       setErrorMessage(null);
       await refresh();
     },
@@ -70,64 +103,105 @@ export default function AdminTechnicalFieldsPage() {
     mutationFn: () => apiFetch("/api/v1/admin/item-types", { method: "POST", body: JSON.stringify({ name: itemTypeName, icon_name: itemTypeIcon }) }),
     onSuccess: async () => {
       setItemTypeName("");
+      setStatusMessage("Typ gespeichert.");
       setErrorMessage(null);
       await refresh();
     },
     onError: (error: Error) => setErrorMessage(error.message)
   });
 
+  const beginAttributeEdit = (attribute: AttributeSet["attributes"][number]) => {
+    setEditingAttributes((current) => ({
+      ...current,
+      [attribute.id]: current[attribute.id] ?? createAttributeDraft(attribute)
+    }));
+    setStatusMessage(null);
+    setErrorMessage(null);
+  };
+
+  const updateAttributeDraft = (attributeId: string, patch: Partial<AttributeDraft>) => {
+    setEditingAttributes((current) => ({
+      ...current,
+      [attributeId]: { ...current[attributeId], ...patch }
+    }));
+  };
+
+  const cancelAttributeEdit = (attributeId: string) => {
+    setEditingAttributes((current) => {
+      const next = { ...current };
+      delete next[attributeId];
+      return next;
+    });
+  };
+
+  const saveAttributeEdit = async (attributeId: string) => {
+    const draft = editingAttributes[attributeId];
+    if (!draft) {
+      return;
+    }
+    try {
+      await updateAttribute(attributeId, {
+        key: draft.key,
+        label: draft.label,
+        data_type: draft.data_type,
+        required: draft.required,
+        position: Number(draft.position),
+        unit: draft.unit || null,
+        help_text: draft.help_text || null
+      });
+      cancelAttributeEdit(attributeId);
+      setStatusMessage("Attribut gespeichert.");
+      setErrorMessage(null);
+      await refresh();
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "Attribut konnte nicht gespeichert werden.");
+    }
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Attribut-Sets"
-        subtitle="Globale Felddefinitionen"
-        description="Sets können Kategorien, Typen oder Kombinationen daraus zugewiesen werden."
+        title={t("admin.attributeSets")}
+        subtitle={t("admin.attributeSetsSubtitle")}
+        description={t("admin.attributeSetsDescription")}
         meta={[`${sets.length} Sets`, `${meta?.categories.length ?? 0} Kategorien`, `${meta?.item_types.length ?? 0} Typen`]}
       />
-      {errorMessage ? <p className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{errorMessage}</p> : null}
+      <div className="rounded-2xl border border-border/70 bg-surface-strong/80 px-4 py-3 text-sm text-ink/70">
+        {t("admin.sourceLanguageNote")}
+      </div>
+      {statusMessage ? <p className="rounded-2xl border border-success/35 bg-success-soft px-4 py-3 text-sm text-success">{statusMessage}</p> : null}
+      <AnchoredErrorNotice message={errorMessage} />
       <div className="grid gap-4 xl:grid-cols-3">
-        <SectionCard description="Neue Kategorie inklusive Icon anlegen." title="Kategorie">
+        <SectionCard description={t("admin.categoryDescription")} title={t("admin.category")}>
           <input className={inputClassName} onChange={(event) => setCategoryName(event.target.value)} placeholder="Name" value={categoryName} />
-          <select className={inputClassName} onChange={(event) => setCategoryIcon(event.target.value)} value={categoryIcon}>
-            {Object.keys(iconRegistry).map((iconName) => (
-              <option key={iconName} value={iconName}>
-                {iconName}
-              </option>
-            ))}
-          </select>
-          <button className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-50" disabled={!categoryName || createCategoryMutation.isPending} onClick={() => createCategoryMutation.mutate()} type="button">
-            Kategorie speichern
+          <IconPicker label={t("admin.categoryIcon")} onChange={setCategoryIcon} value={categoryIcon} />
+          <button className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-contrast disabled:opacity-50" disabled={!categoryName || createCategoryMutation.isPending} onClick={() => createCategoryMutation.mutate()} type="button">
+            {t("admin.saveCategory")}
           </button>
         </SectionCard>
-        <SectionCard description="Typen steuern Icons und können Attribut-Sets mittragen." title="Typ">
+        <SectionCard description={t("admin.typeDescription")} title={t("admin.itemType")}>
           <input className={inputClassName} onChange={(event) => setItemTypeName(event.target.value)} placeholder="Name" value={itemTypeName} />
-          <select className={inputClassName} onChange={(event) => setItemTypeIcon(event.target.value)} value={itemTypeIcon}>
-            {Object.keys(iconRegistry).map((iconName) => (
-              <option key={iconName} value={iconName}>
-                {iconName}
-              </option>
-            ))}
-          </select>
-          <button className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-50" disabled={!itemTypeName || createTypeMutation.isPending} onClick={() => createTypeMutation.mutate()} type="button">
-            Typ speichern
+          <IconPicker label={t("admin.typeIcon")} onChange={setItemTypeIcon} value={itemTypeIcon} />
+          <button className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-contrast disabled:opacity-50" disabled={!itemTypeName || createTypeMutation.isPending} onClick={() => createTypeMutation.mutate()} type="button">
+            {t("admin.saveType")}
           </button>
         </SectionCard>
-        <SectionCard description="Attribut-Set mit optional erstem Attribut in einem Schritt anlegen." title="Neues Set">
-          <input className={inputClassName} onChange={(event) => setSetName(event.target.value)} placeholder="Set-Name" value={setName} />
+        <SectionCard description={t("admin.setDescription")} title={t("admin.newSet")}>
+          <input className={inputClassName} onChange={(event) => setSetName(event.target.value)} placeholder="Name des Attribut-Sets" value={setName} />
           <input className={inputClassName} onChange={(event) => setSetDescription(event.target.value)} placeholder="Beschreibung" value={setDescription} />
           <div className="grid gap-3 md:grid-cols-2">
-            <input className={inputClassName} onChange={(event) => setAttributeKey(event.target.value)} placeholder="Attribut key" value={attributeKey} />
-            <input className={inputClassName} onChange={(event) => setAttributeLabel(event.target.value)} placeholder="Attribut label" value={attributeLabel} />
+            <input className={inputClassName} onChange={(event) => setAttributeKey(event.target.value)} placeholder={t("admin.attributeKey")} value={attributeKey} />
+            <input className={inputClassName} onChange={(event) => setAttributeLabel(event.target.value)} placeholder={t("admin.attributeLabel")} value={attributeLabel} />
           </div>
           <select className={inputClassName} onChange={(event) => setAttributeDataType(event.target.value)} value={attributeDataType}>
-            {["TEXT", "NUMBER", "BOOLEAN", "SELECT", "MULTISELECT", "DATE"].map((dataType) => (
+            {attributeDataTypes.map((dataType) => (
               <option key={dataType} value={dataType}>
                 {dataType}
               </option>
             ))}
           </select>
-          <button className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-50" disabled={!setName || createSetMutation.isPending} onClick={() => createSetMutation.mutate()} type="button">
-            Set speichern
+          <button className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-contrast disabled:opacity-50" disabled={!setName || createSetMutation.isPending} onClick={() => createSetMutation.mutate()} type="button">
+            {t("admin.saveSet")}
           </button>
         </SectionCard>
       </div>
@@ -143,7 +217,7 @@ export default function AdminTechnicalFieldsPage() {
                   description={category.id}
                   title={
                     <span className="inline-flex items-center gap-2">
-                      <Icon className="h-4 w-4 text-accentDark" />
+                      <Icon className="h-4 w-4 text-accent-strong" />
                       {category.name}
                     </span>
                   }
@@ -152,7 +226,7 @@ export default function AdminTechnicalFieldsPage() {
             })}
           </div>
         </SectionCard>
-        <SectionCard description="Typen mit eigenen Icons für die UI-Auflösung." title="Typen">
+        <SectionCard description="Typen mit eigenen Icons für die Oberfläche." title="Typen">
           <div className="space-y-3">
             {(meta?.item_types ?? []).map((itemType) => {
               const Icon = getNamedIcon(itemType.icon_name, "Package");
@@ -163,7 +237,7 @@ export default function AdminTechnicalFieldsPage() {
                   description={itemType.id}
                   title={
                     <span className="inline-flex items-center gap-2">
-                      <Icon className="h-4 w-4 text-accentDark" />
+                      <Icon className="h-4 w-4 text-accent-strong" />
                       {itemType.name}
                     </span>
                   }
@@ -178,7 +252,86 @@ export default function AdminTechnicalFieldsPage() {
           <SectionCard description={`${set.attributes.length} Attribute in diesem Set.`} key={set.id} title={set.name}>
             <div className="space-y-3">
               {set.attributes.map((attribute) => (
-                <DataRow key={attribute.id} meta={<StatusPill tone="neutral">Attribut</StatusPill>} title={attribute.label} />
+                <div className="rounded-[24px] border border-border/80 bg-surface/80 p-4" key={attribute.id}>
+                  <DataRow
+                    action={
+                      <button
+                        className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm"
+                        onClick={() => beginAttributeEdit(attribute)}
+                        type="button"
+                      >
+                        <PencilLine className="h-4 w-4" />
+                        {t("admin.edit")}
+                      </button>
+                    }
+                    meta={<StatusPill tone={attribute.required ? "warning" : "neutral"}>{attribute.required ? t("admin.required") : attribute.data_type}</StatusPill>}
+                    description={`Key: ${attribute.key}${attribute.unit ? ` · Einheit: ${attribute.unit}` : ""}${attribute.help_text ? ` · ${attribute.help_text}` : ""}`}
+                    title={attribute.label}
+                  />
+                  {editingAttributes[attribute.id] ? (
+                    <div className="mt-4 grid gap-3 rounded-[20px] border border-border/80 bg-surface-strong/80 p-4 md:grid-cols-2">
+                      <input
+                        className={inputClassName}
+                        onChange={(event) => updateAttributeDraft(attribute.id, { label: event.target.value })}
+                        placeholder={t("admin.attributeLabel")}
+                        value={editingAttributes[attribute.id].label}
+                      />
+                      <input
+                        className={inputClassName}
+                        onChange={(event) => updateAttributeDraft(attribute.id, { key: event.target.value })}
+                        placeholder={t("admin.attributeKey")}
+                        value={editingAttributes[attribute.id].key}
+                      />
+                      <select
+                        className={inputClassName}
+                        onChange={(event) => updateAttributeDraft(attribute.id, { data_type: event.target.value })}
+                        value={editingAttributes[attribute.id].data_type}
+                      >
+                        {attributeDataTypes.map((dataType) => (
+                          <option key={dataType} value={dataType}>
+                            {dataType}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        className={inputClassName}
+                        min={0}
+                        onChange={(event) => updateAttributeDraft(attribute.id, { position: Number(event.target.value) })}
+                        placeholder="Position"
+                        type="number"
+                        value={editingAttributes[attribute.id].position}
+                      />
+                      <input
+                        className={inputClassName}
+                        onChange={(event) => updateAttributeDraft(attribute.id, { unit: event.target.value })}
+                        placeholder="Einheit"
+                        value={editingAttributes[attribute.id].unit}
+                      />
+                      <label className="flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-sm text-ink">
+                        <input
+                          checked={editingAttributes[attribute.id].required}
+                          onChange={(event) => updateAttributeDraft(attribute.id, { required: event.target.checked })}
+                          type="checkbox"
+                        />
+                        {t("admin.requiredField")}
+                      </label>
+                      <textarea
+                        className="min-h-24 rounded-2xl border border-border bg-surface px-4 py-3 text-sm text-ink outline-hidden md:col-span-2"
+                        onChange={(event) => updateAttributeDraft(attribute.id, { help_text: event.target.value })}
+                        placeholder={t("admin.attributeHelp")}
+                        value={editingAttributes[attribute.id].help_text}
+                      />
+                      <div className="flex gap-3 md:col-span-2">
+                        <button className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-contrast" onClick={() => void saveAttributeEdit(attribute.id)} type="button">
+                          {t("admin.saveAttribute")}
+                        </button>
+                        <button className="rounded-full border border-border px-4 py-2 text-sm" onClick={() => cancelAttributeEdit(attribute.id)} type="button">
+                          {t("common.cancel")}
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
               ))}
             </div>
             <div className="grid gap-3 md:grid-cols-[1fr_auto]">
@@ -190,11 +343,17 @@ export default function AdminTechnicalFieldsPage() {
                     label: "Neues Attribut",
                     data_type: "TEXT",
                     position: set.attributes.length + 1
-                  }).then(refresh).catch((error: Error) => setErrorMessage(error.message))
+                  })
+                    .then(async () => {
+                      setStatusMessage("Attribut hinzugefügt.");
+                      setErrorMessage(null);
+                      await refresh();
+                    })
+                    .catch((error: Error) => setErrorMessage(error.message))
                 }
                 type="button"
               >
-                Attribut hinzufügen
+                {t("admin.addAttribute")}
               </button>
             </div>
             <div className="grid gap-3 md:grid-cols-3">
@@ -208,7 +367,7 @@ export default function AdminTechnicalFieldsPage() {
                 }
                 value={assignmentSelection[set.id]?.category_id ?? ""}
               >
-                <option value="">Nur Typ oder leer</option>
+                <option value="">{t("admin.categoryOnlyOrEmpty")}</option>
                 {(meta?.categories ?? []).map((category) => (
                   <option key={category.id} value={category.id}>
                     Kategorie: {category.name}
@@ -225,7 +384,7 @@ export default function AdminTechnicalFieldsPage() {
                 }
                 value={assignmentSelection[set.id]?.item_type_id ?? ""}
               >
-                <option value="">Nur Kategorie oder leer</option>
+                <option value="">{t("admin.typeOnlyOrEmpty")}</option>
                 {(meta?.item_types ?? []).map((itemType) => (
                   <option key={itemType.id} value={itemType.id}>
                     Typ: {itemType.name}
@@ -238,11 +397,17 @@ export default function AdminTechnicalFieldsPage() {
                   assignAttributeSet(set.id, {
                     category_id: assignmentSelection[set.id]?.category_id,
                     item_type_id: assignmentSelection[set.id]?.item_type_id
-                  }).then(refresh).catch((error: Error) => setErrorMessage(error.message))
+                  })
+                    .then(async () => {
+                      setStatusMessage("Zuweisung gespeichert.");
+                      setErrorMessage(null);
+                      await refresh();
+                    })
+                    .catch((error: Error) => setErrorMessage(error.message))
                 }
                 type="button"
               >
-                Zuweisung speichern
+                {t("admin.saveAssignment")}
               </button>
             </div>
           </SectionCard>

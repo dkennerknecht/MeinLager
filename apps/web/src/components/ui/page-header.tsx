@@ -19,25 +19,25 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col gap-4 md:flex-row md:items-end md:justify-between", className)}>
-      <div className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-accentDark">MeinLager</p>
+    <div className={cn("flex flex-col gap-5 md:flex-row md:items-start md:justify-between", className)}>
+      <div className="space-y-3">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-accent">MeinLager</p>
         <div className="space-y-1">
-          <h1 className="text-3xl font-semibold text-ink md:text-4xl">{title}</h1>
-          {subtitle ? <p className="text-sm font-medium text-accentDark">{subtitle}</p> : null}
+          <h1 className="text-3xl font-bold tracking-tight text-ink md:text-[2.5rem]">{title}</h1>
+          {subtitle ? <p className="text-sm font-medium text-ink/68">{subtitle}</p> : null}
         </div>
-        {description ? <p className="max-w-2xl text-sm text-ink/70">{description}</p> : null}
+        {description ? <p className="max-w-3xl text-sm leading-6 text-ink/64">{description}</p> : null}
         {meta?.length ? (
           <div className="flex flex-wrap gap-2">
             {meta.map((entry) => (
-              <Badge className="bg-white/80" key={entry}>
+              <Badge className="border border-border bg-surface-strong text-ink/76" key={entry}>
                 {entry}
               </Badge>
             ))}
           </div>
         ) : null}
       </div>
-      {action ? <div className="flex shrink-0 flex-wrap gap-3">{action}</div> : null}
+      {action ? <div className="flex shrink-0 flex-wrap items-center gap-3 md:justify-end">{action}</div> : null}
     </div>
   );
 }

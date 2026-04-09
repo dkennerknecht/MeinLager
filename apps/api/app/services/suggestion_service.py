@@ -21,13 +21,21 @@ class SuggestionService:
         return value.strip().lower()
 
     def suggest_manufacturers(self, query: str) -> list[str]:
+        catalog_values = [value.canonical_value for value in self.suggest_catalog_values("manufacturers", query)]
         stmt = (
             select(Item.manufacturer)
             .where(Item.manufacturer.is_not(None), Item.manufacturer.ilike(f"{query}%"))
             .distinct()
             .order_by(Item.manufacturer)
         )
-        return [row for row in self.db.scalars(stmt).all() if row]
+        values: list[str] = []
+        seen: set[str] = set()
+        for candidate in [*catalog_values, *[row for row in self.db.scalars(stmt).all() if row]]:
+            normalized = candidate.strip().lower()
+            if normalized and normalized not in seen:
+                values.append(candidate)
+                seen.add(normalized)
+        return values
 
     def suggest_catalog_values(self, catalog_key: str, query: str) -> list[SuggestionCatalogValue]:
         catalog = self.db.scalar(select(SuggestionCatalog).where(SuggestionCatalog.key == catalog_key))
@@ -47,6 +55,20 @@ class SuggestionService:
     def list_catalogs(self) -> list[SuggestionCatalog]:
         return list(self.db.scalars(select(SuggestionCatalog).order_by(SuggestionCatalog.label)).all())
 
+    def list_catalog_values(self, catalog_key: str) -> list[SuggestionCatalogValue]:
+        catalog = self.db.scalar(select(SuggestionCatalog).where(SuggestionCatalog.key == catalog_key))
+        if not catalog:
+            return []
+        return self.list_catalog_values_for_id(str(catalog.id))
+
+    def list_catalog_values_for_id(self, catalog_id: str) -> list[SuggestionCatalogValue]:
+        stmt = (
+            select(SuggestionCatalogValue)
+            .where(SuggestionCatalogValue.catalog_id == catalog_id, SuggestionCatalogValue.is_active.is_(True))
+            .order_by(SuggestionCatalogValue.canonical_value)
+        )
+        return list(self.db.scalars(stmt).all())
+
     def create_catalog(self, key: str, label: str, normalization_mode: str) -> SuggestionCatalog:
         catalog = SuggestionCatalog(key=key, label=label, normalization_mode=CatalogNormalizationMode(normalization_mode))
         self.db.add(catalog)
@@ -58,10 +80,27 @@ class SuggestionService:
         catalog = self.db.get(SuggestionCatalog, catalog_id)
         if not catalog:
             raise api_error(404, "CATALOG_NOT_FOUND", "Suggestion catalog not found.")
+        canonical_value = canonical_value.strip()
+        if not canonical_value:
+            raise api_error(400, "CATALOG_VALUE_EMPTY", "Catalog value must not be empty.")
+        normalized_value = self.normalize_value(canonical_value, catalog.normalization_mode)
+        existing = self.db.scalar(
+            select(SuggestionCatalogValue).where(
+                SuggestionCatalogValue.catalog_id == catalog_id,
+                SuggestionCatalogValue.normalized_value == normalized_value,
+            )
+        )
+        if existing:
+            existing.canonical_value = canonical_value
+            existing.aliases_json = aliases_json
+            existing.is_active = True
+            self.db.commit()
+            self.db.refresh(existing)
+            return existing
         value = SuggestionCatalogValue(
             catalog_id=catalog_id,
             canonical_value=canonical_value,
-            normalized_value=self.normalize_value(canonical_value, catalog.normalization_mode),
+            normalized_value=normalized_value,
             aliases_json=aliases_json,
             is_active=True,
         )
@@ -85,6 +124,7 @@ class SuggestionService:
         return {
             "categories": list(self.db.scalars(select(Category).order_by(Category.name)).all()),
             "item_types": list(self.db.scalars(select(ItemType).order_by(ItemType.name)).all()),
+            "units": self.list_catalog_values("units"),
         }
 
     def create_category(self, name: str, icon_name: str | None = None) -> Category:

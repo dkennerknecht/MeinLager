@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel
 
 from app.schemas.reservations import ReservationResponse
@@ -13,6 +15,7 @@ class ItemCreate(BaseModel):
     item_type_id: str | None = None
     unit: str = "pcs"
     minimum_stock: float | None = None
+    initial_stock: float | None = None
     location_id: str | None = None
     shelf_id: str | None = None
     drawer_id: str | None = None
@@ -33,11 +36,48 @@ class ItemUpdate(BaseModel):
     bin_id: str | None = None
 
 
+class ItemBulkUpdate(BaseModel):
+    item_ids: list[str]
+    manufacturer: str | None = None
+    category_id: str | None = None
+    item_type_id: str | None = None
+    unit: str | None = None
+    minimum_stock: float | None = None
+
+
+class ItemBulkDelete(BaseModel):
+    item_ids: list[str]
+
+
 class ItemImageResponse(BaseModel):
     id: str
     original_name: str
     mime_type: str
     relative_path: str
+    position: int
+
+
+class ItemImageOrderUpdate(BaseModel):
+    image_ids: list[str]
+
+
+class ItemHistoryChangeResponse(BaseModel):
+    field: str
+    label: str
+    before: str | None = None
+    after: str | None = None
+
+
+class ItemHistoryEntryResponse(BaseModel):
+    id: str
+    entry_type: str
+    occurred_at: datetime
+    actor_user_id: str | None = None
+    actor_label: str | None = None
+    title: str
+    description: str | None = None
+    changes: list[ItemHistoryChangeResponse] = []
+    meta: dict | None = None
 
 
 class ItemListItem(BaseModel):
@@ -45,6 +85,8 @@ class ItemListItem(BaseModel):
     name: str
     manufacturer: str | None = None
     description: str | None = None
+    title_image_url: str | None = None
+    status: str
     unit: str
     minimum_stock: float | None = None
     category_id: str | None = None

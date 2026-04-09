@@ -13,6 +13,7 @@ vi.mock("@tanstack/react-query", async () => {
   return {
     ...actual,
     useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+    useQuery: () => ({ data: [] }),
     useMutation: ({ mutationFn }: { mutationFn: (...args: unknown[]) => unknown }) => ({
       mutate: (...args: unknown[]) => mutationFn(...args),
       isPending: false
@@ -52,7 +53,8 @@ vi.mock("@/features/items/hooks", () => ({
       categories: [{ id: "cat-1", name: "Elektronik", icon_name: "Boxes" }],
       item_types: [{ id: "type-1", name: "Messgerät", icon_name: "Package" }]
     }
-  })
+  }),
+  useItemHistory: () => ({ data: [], isLoading: false })
 }));
 
 test("Item detail page renders dense workbench sections", () => {
@@ -61,5 +63,7 @@ test("Item detail page renders dense workbench sections", () => {
   expect(screen.getByText("Bestandslage")).toBeInTheDocument();
   expect(screen.getByText("Reservierungen")).toBeInTheDocument();
   expect(screen.getByText("Attribute")).toBeInTheDocument();
+  expect(screen.getByText("Verlauf")).toBeInTheDocument();
   expect(screen.getByText(/Pflichtattribute fehlen/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Artikel bearbeiten" })).toBeInTheDocument();
 });

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_1" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 400 400">
+  <defs>
+    <style>
+      .st0 {
+        fill: #ff7a00;
+      }
+
+      .st1 {
+        fill: #1f4e79;
+      }
+
+      .st2 {
+        fill: #2b6cb0;
+      }
+    </style>
+  </defs>
+  <polygon class="st0" points="200 0 400 100 200 200 0 100 200 0"/>
+  <polygon class="st1" points="0 100 200 200 200 400 0 300 0 100"/>
+  <polygon class="st2" points="200 200 400 100 400 300 200 400 200 200"/>
+</svg>

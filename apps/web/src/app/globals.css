@@ -1,23 +1,263 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+@theme inline {
+  --color-page: var(--app-bg);
+  --color-surface: var(--app-surface);
+  --color-surface-strong: var(--app-surface-strong);
+  --color-ink: var(--app-text);
+  --color-accent: var(--app-accent);
+  --color-accent-strong: var(--app-accent-strong);
+  --color-accent-contrast: var(--app-accent-contrast);
+  --color-border: var(--app-border);
+  --color-success: var(--app-success);
+  --color-success-soft: var(--app-success-soft);
+  --color-warning: var(--app-warning);
+  --color-warning-soft: var(--app-warning-soft);
+  --color-danger: var(--app-danger);
+  --color-danger-soft: var(--app-danger-soft);
+  --shadow-panel: var(--app-shadow-panel);
+}
 
 :root {
   color-scheme: light;
+
+  --color-yale-blue-50: #ebf2fa;
+  --color-yale-blue-100: #d6e4f5;
+  --color-yale-blue-200: #adcaeb;
+  --color-yale-blue-300: #85afe0;
+  --color-yale-blue-400: #5c95d6;
+  --color-yale-blue-500: #337acc;
+  --color-yale-blue-600: #2962a3;
+  --color-yale-blue-700: #1f497a;
+  --color-yale-blue-800: #143152;
+  --color-yale-blue-900: #0a1829;
+  --color-yale-blue-950: #07111d;
+
+  --color-red-50: #ffe5e5;
+  --color-red-100: #ffcccc;
+  --color-red-200: #ff9999;
+  --color-red-300: #ff6666;
+  --color-red-400: #ff3333;
+  --color-red-500: #ff0000;
+  --color-red-600: #cc0000;
+  --color-red-700: #990000;
+  --color-red-800: #660000;
+  --color-red-900: #330000;
+  --color-red-950: #240000;
+
+  --color-flame-orange-50: #ffeee5;
+  --color-flame-orange-100: #ffdccc;
+  --color-flame-orange-200: #ffb999;
+  --color-flame-orange-300: #ff9666;
+  --color-flame-orange-400: #ff7433;
+  --color-flame-orange-500: #ff5100;
+  --color-flame-orange-600: #cc4100;
+  --color-flame-orange-700: #993000;
+  --color-flame-orange-800: #662000;
+  --color-flame-orange-900: #331000;
+  --color-flame-orange-950: #240b00;
+
+  --color-dark-goldenrod-50: #fff8e5;
+  --color-dark-goldenrod-100: #fff1cc;
+  --color-dark-goldenrod-200: #ffe499;
+  --color-dark-goldenrod-300: #ffd666;
+  --color-dark-goldenrod-400: #ffc933;
+  --color-dark-goldenrod-500: #ffbb00;
+  --color-dark-goldenrod-600: #cc9600;
+  --color-dark-goldenrod-700: #997000;
+  --color-dark-goldenrod-800: #664b00;
+  --color-dark-goldenrod-900: #332500;
+  --color-dark-goldenrod-950: #241a00;
+
+  --color-dark-emerald-50: #e9fce9;
+  --color-dark-emerald-100: #d2f9d4;
+  --color-dark-emerald-200: #a6f2a8;
+  --color-dark-emerald-300: #79ec7d;
+  --color-dark-emerald-400: #4ce652;
+  --color-dark-emerald-500: #20df26;
+  --color-dark-emerald-600: #19b31f;
+  --color-dark-emerald-700: #138617;
+  --color-dark-emerald-800: #0d590f;
+  --color-dark-emerald-900: #062d08;
+  --color-dark-emerald-950: #041f05;
+
+  --color-indigo-50: #f8e9fc;
+  --color-indigo-100: #f2d2f9;
+  --color-indigo-200: #e4a6f2;
+  --color-indigo-300: #d779ec;
+  --color-indigo-400: #c94ce6;
+  --color-indigo-500: #bc20df;
+  --color-indigo-600: #9619b3;
+  --color-indigo-700: #711386;
+  --color-indigo-800: #4b0d59;
+  --color-indigo-900: #26062d;
+  --color-indigo-950: #1a041f;
+
+  --plate-50: var(--color-yale-blue-50);
+  --plate-100: var(--color-yale-blue-100);
+  --plate-200: var(--color-yale-blue-200);
+  --plate-300: var(--color-yale-blue-300);
+  --plate-400: var(--color-yale-blue-400);
+  --plate-500: var(--color-yale-blue-500);
+  --plate-600: var(--color-yale-blue-600);
+  --plate-700: var(--color-yale-blue-700);
+  --plate-800: var(--color-yale-blue-800);
+  --plate-900: var(--color-yale-blue-900);
+  --plate-950: var(--color-yale-blue-950);
+
+  --success-500: var(--color-dark-emerald-500);
+  --success-700: var(--color-dark-emerald-700);
+  --warning-500: var(--color-dark-goldenrod-500);
+  --warning-700: var(--color-dark-goldenrod-700);
+  --danger-500: var(--color-red-500);
+  --danger-700: var(--color-red-700);
 }
 
 html {
   min-height: 100%;
 }
 
+html[data-theme-plate="default"] {
+  --plate-50: var(--color-yale-blue-50);
+  --plate-100: var(--color-yale-blue-100);
+  --plate-200: var(--color-yale-blue-200);
+  --plate-300: var(--color-yale-blue-300);
+  --plate-400: var(--color-yale-blue-400);
+  --plate-500: var(--color-yale-blue-500);
+  --plate-600: var(--color-yale-blue-600);
+  --plate-700: var(--color-yale-blue-700);
+  --plate-800: var(--color-yale-blue-800);
+  --plate-900: var(--color-yale-blue-900);
+  --plate-950: var(--color-yale-blue-950);
+}
+
+html[data-theme-plate="red"] {
+  --plate-50: var(--color-red-50);
+  --plate-100: var(--color-red-100);
+  --plate-200: var(--color-red-200);
+  --plate-300: var(--color-red-300);
+  --plate-400: var(--color-red-400);
+  --plate-500: var(--color-red-500);
+  --plate-600: var(--color-red-600);
+  --plate-700: var(--color-red-700);
+  --plate-800: var(--color-red-800);
+  --plate-900: var(--color-red-900);
+  --plate-950: var(--color-red-950);
+}
+
+html[data-theme-plate="flame-orange"] {
+  --plate-50: var(--color-flame-orange-50);
+  --plate-100: var(--color-flame-orange-100);
+  --plate-200: var(--color-flame-orange-200);
+  --plate-300: var(--color-flame-orange-300);
+  --plate-400: var(--color-flame-orange-400);
+  --plate-500: var(--color-flame-orange-500);
+  --plate-600: var(--color-flame-orange-600);
+  --plate-700: var(--color-flame-orange-700);
+  --plate-800: var(--color-flame-orange-800);
+  --plate-900: var(--color-flame-orange-900);
+  --plate-950: var(--color-flame-orange-950);
+}
+
+html[data-theme-plate="dark-goldenrod"] {
+  --plate-50: var(--color-dark-goldenrod-50);
+  --plate-100: var(--color-dark-goldenrod-100);
+  --plate-200: var(--color-dark-goldenrod-200);
+  --plate-300: var(--color-dark-goldenrod-300);
+  --plate-400: var(--color-dark-goldenrod-400);
+  --plate-500: var(--color-dark-goldenrod-500);
+  --plate-600: var(--color-dark-goldenrod-600);
+  --plate-700: var(--color-dark-goldenrod-700);
+  --plate-800: var(--color-dark-goldenrod-800);
+  --plate-900: var(--color-dark-goldenrod-900);
+  --plate-950: var(--color-dark-goldenrod-950);
+}
+
+html[data-theme-plate="dark-emerald"] {
+  --plate-50: var(--color-dark-emerald-50);
+  --plate-100: var(--color-dark-emerald-100);
+  --plate-200: var(--color-dark-emerald-200);
+  --plate-300: var(--color-dark-emerald-300);
+  --plate-400: var(--color-dark-emerald-400);
+  --plate-500: var(--color-dark-emerald-500);
+  --plate-600: var(--color-dark-emerald-600);
+  --plate-700: var(--color-dark-emerald-700);
+  --plate-800: var(--color-dark-emerald-800);
+  --plate-900: var(--color-dark-emerald-900);
+  --plate-950: var(--color-dark-emerald-950);
+}
+
+html[data-theme-plate="indigo"] {
+  --plate-50: var(--color-indigo-50);
+  --plate-100: var(--color-indigo-100);
+  --plate-200: var(--color-indigo-200);
+  --plate-300: var(--color-indigo-300);
+  --plate-400: var(--color-indigo-400);
+  --plate-500: var(--color-indigo-500);
+  --plate-600: var(--color-indigo-600);
+  --plate-700: var(--color-indigo-700);
+  --plate-800: var(--color-indigo-800);
+  --plate-900: var(--color-indigo-900);
+  --plate-950: var(--color-indigo-950);
+}
+
+html[data-theme-mode="light"] {
+  color-scheme: light;
+  --app-bg: color-mix(in oklab, white 88%, var(--plate-50) 12%);
+  --app-surface: color-mix(in oklab, white 96%, var(--plate-100) 4%);
+  --app-surface-strong: color-mix(in oklab, white 92%, var(--plate-100) 8%);
+  --app-text: #0f172a;
+  --app-border: color-mix(in oklab, #dbe4f0 84%, var(--plate-200) 16%);
+  --app-accent: var(--plate-500);
+  --app-accent-strong: var(--plate-700);
+  --app-accent-contrast: white;
+  --app-accent-soft: color-mix(in oklab, white 72%, var(--plate-200) 28%);
+  --app-success: var(--success-700);
+  --app-success-soft: color-mix(in oklab, white 84%, var(--success-500) 16%);
+  --app-warning: var(--warning-700);
+  --app-warning-soft: color-mix(in oklab, white 82%, var(--warning-500) 18%);
+  --app-danger: var(--danger-700);
+  --app-danger-soft: color-mix(in oklab, white 84%, var(--danger-500) 16%);
+  --app-shadow-panel:
+    0 1px 2px color-mix(in srgb, #0f172a 10%, transparent 90%),
+    0 10px 28px color-mix(in srgb, #0f172a 9%, transparent 91%);
+}
+
+html[data-theme-mode="dark"] {
+  color-scheme: dark;
+  --app-bg: color-mix(in oklab, #0f172a 84%, var(--plate-950) 16%);
+  --app-surface: color-mix(in oklab, #111827 86%, var(--plate-900) 14%);
+  --app-surface-strong: color-mix(in oklab, #1e293b 82%, var(--plate-800) 18%);
+  --app-text: #e5edf7;
+  --app-border: color-mix(in oklab, #334155 78%, var(--plate-700) 22%);
+  --app-accent: var(--plate-400);
+  --app-accent-strong: var(--plate-200);
+  --app-accent-contrast: color-mix(in oklab, white 88%, var(--plate-50) 12%);
+  --app-accent-soft: color-mix(in oklab, #172554 62%, var(--plate-700) 38%);
+  --app-success: color-mix(in oklab, var(--success-500) 82%, white 18%);
+  --app-success-soft: color-mix(in oklab, #0d2416 58%, var(--success-700) 42%);
+  --app-warning: color-mix(in oklab, var(--warning-500) 85%, white 15%);
+  --app-warning-soft: color-mix(in oklab, #2a1c05 58%, var(--warning-700) 42%);
+  --app-danger: color-mix(in oklab, var(--danger-500) 84%, white 16%);
+  --app-danger-soft: color-mix(in oklab, #2a0b10 58%, var(--danger-700) 42%);
+  --app-shadow-panel:
+    0 1px 2px color-mix(in srgb, black 30%, transparent 70%),
+    0 16px 38px color-mix(in srgb, black 34%, transparent 66%);
+}
+
 body {
   min-height: 100vh;
   background:
-    radial-gradient(circle at top left, rgba(198, 102, 43, 0.18), transparent 28%),
-    radial-gradient(circle at top right, rgba(143, 70, 21, 0.08), transparent 22%),
-    linear-gradient(180deg, #fbfaf7 0%, #f3efe8 100%);
-  color: #1e2125;
+    radial-gradient(circle at top, color-mix(in oklab, var(--app-accent) 9%, transparent 91%), transparent 26%),
+    linear-gradient(180deg, color-mix(in oklab, var(--app-bg) 97%, white 3%) 0%, var(--app-bg) 100%);
+  color: var(--app-text);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  transition:
+    background-color 180ms ease,
+    color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
 }
 
 a {
@@ -25,10 +265,96 @@ a {
   text-decoration: none;
 }
 
+/* Compatibility fallback: ensure bordered link-buttons always show visible hover state in all browsers */
+a[class*="border-border"] {
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+a[class*="border-border"]:hover {
+  border-color: var(--app-accent) !important;
+  color: var(--app-accent-strong);
+  box-shadow: 0 0 0 2px var(--app-accent);
+  transform: translateY(-1px);
+}
+
+a[class*="border-border"]:active {
+  transform: translateY(0);
+}
+
+a[class*="border-border"][class*="bg-surface"]:hover,
+a[class*="border-border"][class*="bg-surface-strong"]:hover {
+  background-color: var(--app-surface-strong) !important;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--app-accent) 28%, transparent 72%);
+}
+
 * {
   box-sizing: border-box;
 }
 
+.interactive-row {
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+.interactive-row:hover {
+  border-color: var(--app-accent) !important;
+  background-color: var(--app-surface-strong) !important;
+  box-shadow: var(--app-shadow-panel);
+  transform: translateY(-1px);
+}
+
+.interactive-row:active {
+  transform: translateY(0);
+}
+
+@supports (background-color: color-mix(in oklab, white 50%, black 50%)) {
+  .interactive-row:hover {
+    border-color: color-mix(in oklab, var(--app-accent) 72%, var(--app-border) 28%) !important;
+    background-color: color-mix(in oklab, var(--app-accent-soft) 64%, var(--app-surface-strong) 36%) !important;
+  }
+}
+
+.interactive-link {
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+.interactive-link:hover {
+  border-color: var(--app-accent);
+  background-color: var(--app-surface-strong);
+  color: var(--app-accent-strong);
+  box-shadow: 0 0 0 2px var(--app-accent);
+  transform: translateY(-1px);
+}
+
+.interactive-link:active {
+  transform: translateY(0);
+}
+
+@supports (background-color: color-mix(in oklab, white 50%, black 50%)) {
+  .interactive-link:hover {
+    border-color: color-mix(in oklab, var(--app-accent) 68%, var(--app-border) 32%);
+    background-color: color-mix(in oklab, var(--app-accent-soft) 52%, var(--app-surface) 48%);
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--app-accent) 45%, transparent 55%);
+  }
+}
+
 ::selection {
-  background: rgba(198, 102, 43, 0.18);
+  background: color-mix(in oklab, var(--app-accent) 20%, transparent 80%);
 }

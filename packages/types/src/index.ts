@@ -1,9 +1,45 @@
-export type RoleName = "ADMIN" | "WRITE" | "READ";
+export type RoleName = "ADMINISTRATOR" | "EDITOR" | "VIEWER";
+export type ThemeMode = "LIGHT" | "DARK" | "SYSTEM";
+export type ThemePlate = "DEFAULT" | "RED" | "ORANGE" | "YELLOW" | "GREEN" | "LILLA";
 
 export type UserDto = {
   id: string;
   email: string;
   is_active: boolean;
+  must_change_password: boolean;
+};
+
+export type RoleDto = {
+  id: string;
+  name: RoleName;
+};
+
+export type SessionDto = {
+  user: UserDto;
+  roles: RoleDto[];
+};
+
+export type UserSettingsDto = {
+  theme_mode: ThemeMode;
+  theme_plate: ThemePlate;
+};
+
+export type UserProfileDto = {
+  id: string;
+  email: string;
+  is_active: boolean;
+  must_change_password: boolean;
+  avatar_url?: string | null;
+};
+
+export type AdminUserDto = {
+  id: string;
+  email: string;
+  is_active: boolean;
+  must_change_password: boolean;
+  role_name?: RoleName | null;
+  created_at: string;
+  updated_at: string;
 };
 
 export type CategoryDto = {

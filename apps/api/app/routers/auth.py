@@ -11,7 +11,12 @@ router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
 def _session_payload(user) -> SessionResponse:
     return SessionResponse(
-        user=UserResponse(id=str(user.id), email=user.email, is_active=user.is_active),
+        user=UserResponse(
+            id=str(user.id),
+            email=user.email,
+            is_active=user.is_active,
+            must_change_password=user.must_change_password,
+        ),
         roles=[RoleResponse(id=str(role.id), name=role.name) for role in user.roles],
     )
 

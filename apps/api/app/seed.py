@@ -4,7 +4,7 @@ from app.core.database import SessionLocal
 from app.core.security import hash_password, normalize_email
 from app.models.category import Category, ItemType
 from app.models.custom_fields import CustomField, CustomFieldScopeType
-from app.models.import_export import CatalogNormalizationMode, SuggestionCatalog
+from app.models.import_export import CatalogNormalizationMode, SuggestionCatalog, SuggestionCatalogValue
 from app.models.role import Role, UserRole
 from app.models.technical_fields import Attribute, AttributeDataType, AttributeSet
 from app.models.user import User
@@ -22,7 +22,7 @@ def run() -> None:
 
     db = SessionLocal()
     try:
-        roles = {name: ensure_role(db, name) for name in ["ADMIN", "WRITE", "READ"]}
+        roles = {name: ensure_role(db, name) for name in ["ADMINISTRATOR", "EDITOR", "VIEWER"]}
 
         if settings.admin_email and settings.admin_password:
             email = normalize_email(settings.admin_email)
@@ -31,8 +31,8 @@ def run() -> None:
                 user = User(email=email, password_hash=hash_password(settings.admin_password), is_active=True)
                 db.add(user)
                 db.flush()
-            if not db.scalar(select(UserRole).where(UserRole.user_id == user.id, UserRole.role_id == roles["ADMIN"].id)):
-                db.add(UserRole(user_id=user.id, role_id=roles["ADMIN"].id))
+            if not db.scalar(select(UserRole).where(UserRole.user_id == user.id, UserRole.role_id == roles["ADMINISTRATOR"].id)):
+                db.add(UserRole(user_id=user.id, role_id=roles["ADMINISTRATOR"].id))
 
         catalog = db.scalar(select(SuggestionCatalog).where(SuggestionCatalog.key == "manufacturers"))
         if not catalog:
@@ -43,6 +43,35 @@ def run() -> None:
                     normalization_mode=CatalogNormalizationMode.CASE_INSENSITIVE,
                 )
             )
+
+        units_catalog = db.scalar(select(SuggestionCatalog).where(SuggestionCatalog.key == "units"))
+        if not units_catalog:
+            units_catalog = SuggestionCatalog(
+                key="units",
+                label="Units",
+                normalization_mode=CatalogNormalizationMode.CASE_INSENSITIVE,
+            )
+            db.add(units_catalog)
+            db.flush()
+
+        for unit_value in ["pcs", "m", "cm", "mm", "kg", "g", "l", "ml", "set", "box"]:
+            normalized_value = unit_value.strip().lower()
+            existing_unit = db.scalar(
+                select(SuggestionCatalogValue).where(
+                    SuggestionCatalogValue.catalog_id == units_catalog.id,
+                    SuggestionCatalogValue.normalized_value == normalized_value,
+                )
+            )
+            if not existing_unit:
+                db.add(
+                    SuggestionCatalogValue(
+                        catalog_id=units_catalog.id,
+                        canonical_value=unit_value,
+                        normalized_value=normalized_value,
+                        aliases_json=None,
+                        is_active=True,
+                    )
+                )
 
         default_category = db.scalar(select(Category).where(Category.name == "General"))
         if not default_category:

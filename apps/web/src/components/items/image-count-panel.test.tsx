@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 
 import { ImageCountPanel } from "@/components/items/image-count-panel";
 
-test("AI Count Panel renders", () => {
+test("KI Count Panel renders", () => {
   render(<ImageCountPanel />);
-  expect(screen.getByText(/AI-Zaehlevorschlag/i)).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "KI-Zählvorschlag" })).toBeInTheDocument();
 });

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ListFilter, Rows3 } from "lucide-react";
 
+import { AnchoredErrorNotice } from "@/components/ui/anchored-error-notice";
 import { DataRow } from "@/components/ui/data-row";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
@@ -12,7 +13,7 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { createCustomField } from "@/features/custom-fields/api";
 import { useCustomFields } from "@/features/custom-fields/hooks";
 
-const inputClassName = "w-full rounded-2xl border border-border bg-surface px-4 py-3 text-sm text-ink outline-none";
+const inputClassName = "w-full rounded-2xl border border-border bg-surface px-4 py-3 text-sm text-ink outline-hidden";
 
 export default function AdminCustomFieldsPage() {
   const queryClient = useQueryClient();
@@ -46,12 +47,12 @@ export default function AdminCustomFieldsPage() {
       <PageHeader
         title="Freie Felder"
         subtitle="Zusatzdaten"
-        description="Freie Zusatzfelder für Reservierungen und Inventur-Rows."
+        description="Freie Zusatzfelder für Reservierungen und Inventurzeilen."
         meta={[`${fields.length} Felder`]}
       />
-      {errorMessage ? <p className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{errorMessage}</p> : null}
+      <AnchoredErrorNotice message={errorMessage} />
       <div className="grid gap-4 xl:grid-cols-[0.9fr_1.1fr]">
-        <SectionCard description="Neue freie Felder für Reservation oder Inventory Row definieren." icon={Rows3} title="Feld anlegen">
+        <SectionCard description="Neue freie Felder für Reservierungen oder Inventurzeilen definieren." icon={Rows3} title="Feld anlegen">
           <div className="grid gap-3 md:grid-cols-2">
             <input className={inputClassName} onChange={(event) => setKeyValue(event.target.value)} placeholder="key" value={keyValue} />
             <input className={inputClassName} onChange={(event) => setLabelValue(event.target.value)} placeholder="Label" value={labelValue} />
@@ -70,17 +71,17 @@ export default function AdminCustomFieldsPage() {
               ))}
             </select>
           </div>
-          <button className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-50" disabled={!keyValue || !labelValue || mutation.isPending} onClick={() => mutation.mutate()} type="button">
+          <button className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-contrast disabled:opacity-50" disabled={!keyValue || !labelValue || mutation.isPending} onClick={() => mutation.mutate()} type="button">
             Feld anlegen
           </button>
         </SectionCard>
-        <SectionCard description="Bestehende freie Felder nach Scope organisiert." icon={ListFilter} title="Bestehende Felder">
+        <SectionCard description="Bestehende freie Felder nach Einsatzbereich organisiert." icon={ListFilter} title="Bestehende Felder">
           <div className="space-y-3">
             {fields.map((field) => (
               <DataRow
                 key={field.id}
                 meta={<StatusPill tone="accent">{field.scope_type}</StatusPill>}
-                description="Verfügbar für Zusatzdaten außerhalb der Item-Attribut-Sets."
+                description="Verfügbar für Zusatzdaten außerhalb der Artikel-Attribut-Sets."
                 title={field.label}
               />
             ))}

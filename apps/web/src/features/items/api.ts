@@ -1,5 +1,5 @@
 import { apiFetch, uploadFetch } from "@/lib/api";
-import { ItemDetail, ItemMeta } from "@/features/items/types";
+import { ItemDetail, ItemHistoryEntry, ItemMeta } from "@/features/items/types";
 
 export async function fetchItems(params?: { q?: string; category_id?: string; manufacturer?: string; limit?: number; offset?: number }) {
   return apiFetch<ItemDetail[]>("/api/v1/items", { searchParams: params });
@@ -9,8 +9,16 @@ export async function fetchMeta() {
   return apiFetch<ItemMeta>("/api/v1/meta");
 }
 
+export async function fetchManufacturerSuggestions(query: string) {
+  return apiFetch<Array<{ value: string }>>("/api/v1/suggestions/manufacturers", { searchParams: { q: query } });
+}
+
 export async function fetchItem(id: string) {
   return apiFetch<ItemDetail>(`/api/v1/items/${id}`);
+}
+
+export async function fetchItemHistory(id: string) {
+  return apiFetch<ItemHistoryEntry[]>(`/api/v1/items/${id}/history`);
 }
 
 export async function createItem(payload: Record<string, unknown>) {
@@ -19,6 +27,21 @@ export async function createItem(payload: Record<string, unknown>) {
 
 export async function updateItem(id: string, payload: Record<string, unknown>) {
   return apiFetch<ItemDetail>(`/api/v1/items/${id}`, { method: "PATCH", body: JSON.stringify(payload) });
+}
+
+export async function bulkUpdateItems(payload: {
+  item_ids: string[];
+  manufacturer?: string;
+  category_id?: string;
+  item_type_id?: string;
+  unit?: string;
+  minimum_stock?: number;
+}) {
+  return apiFetch<ItemDetail[]>("/api/v1/items/bulk/update", { method: "POST", body: JSON.stringify(payload) });
+}
+
+export async function bulkDeleteItems(itemIds: string[]) {
+  return apiFetch<{ count: number }>("/api/v1/items/bulk/delete", { method: "POST", body: JSON.stringify({ item_ids: itemIds }) });
 }
 
 export async function createMovement(id: string, payload: { quantity: number; movement_type: string; reason: string }) {
@@ -36,10 +59,16 @@ export async function updateItemAttributes(id: string, payload: Array<Record<str
   return apiFetch(`/api/v1/items/${id}/attributes`, { method: "PUT", body: JSON.stringify(payload) });
 }
 
-export async function uploadItemImage(id: string, file: File) {
+export async function uploadItemImages(id: string, files: File[]) {
   const formData = new FormData();
-  formData.append("file", file);
+  files.forEach((file) => {
+    formData.append("files", file);
+  });
   return uploadFetch(`/api/v1/items/${id}/images`, formData);
+}
+
+export async function reorderItemImages(id: string, imageIds: string[]) {
+  return apiFetch(`/api/v1/items/${id}/images/order`, { method: "PATCH", body: JSON.stringify({ image_ids: imageIds }) });
 }
 
 export async function countItemFromImage(id: string, file: File) {

@@ -15,5 +15,5 @@ test("Inventory session list renders empty state", () => {
       <InventoryPage />
     </QueryProvider>
   );
-  expect(screen.getByText("Keine Inventur-Sessions")).toBeInTheDocument();
+  expect(screen.getByText("Keine Inventuren")).toBeInTheDocument();
 });

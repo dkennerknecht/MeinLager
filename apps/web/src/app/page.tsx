@@ -5,16 +5,24 @@ import { AlertTriangle, ArrowRight, ClipboardList, PackageOpen, ShieldCheck, War
 
 import { DataRow } from "@/components/ui/data-row";
 import { EmptyState } from "@/components/ui/empty-state";
+import { useI18n } from "@/components/ui/i18n-provider";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
+import { useSession } from "@/components/ui/session-provider";
 import { StatCard } from "@/components/ui/stat-card";
 import { StatusPill } from "@/components/ui/status-pill";
 import { useItems } from "@/features/items/hooks";
 import { useInventorySessions } from "@/features/inventory/hooks";
+import { getApiUrl } from "@/lib/env";
+import { canCreateItems, isAdmin } from "@/lib/roles";
 
 export default function HomePage() {
+  const { t } = useI18n();
+  const { session } = useSession();
   const { data } = useItems({ limit: 8 });
   const { data: sessions } = useInventorySessions();
+  const canWriteItems = canCreateItems(session);
+  const canAccessAdmin = isAdmin(session);
   const recent = data?.slice(0, 3) ?? [];
   const lowStock = (data ?? []).filter((item) => item.minimum_stock !== null && item.minimum_stock !== undefined && item.current_stock <= item.minimum_stock);
   const itemsWithMissingAttributes = (data ?? []).filter((item) => (item.missing_required_attributes?.length ?? 0) > 0);
@@ -25,154 +33,194 @@ export default function HomePage() {
   return (
     <div className="space-y-8">
       <PageHeader
-        title="Dashboard"
-        subtitle="Schnellzugriff"
-        description="Arbeitsstart für Artikel, Lagerplätze, Inventuren und Datenqualität."
+        title={t("home.title")}
+        subtitle={t("home.subtitle")}
+        description={t("home.description")}
         meta={[`${data?.length ?? 0} Artikel`, `${openSessions.length} offene Inventuren`]}
         action={
           <div className="flex flex-wrap gap-3">
-            <Link className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white" href="/items/new">
-              Neuer Artikel
+            {canWriteItems ? (
+              <Link className="rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-medium text-ink/82" href="/items/new">
+                {t("home.newItem")}
+              </Link>
+            ) : null}
+            <Link className="rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-medium text-ink/82" href="/inventory">
+              {t("home.startInventory")}
             </Link>
-            <Link className="rounded-full border border-border bg-white px-4 py-2 text-sm" href="/inventory">
-              Inventur starten
-            </Link>
-            <Link className="rounded-full border border-border bg-white px-4 py-2 text-sm" href="/import">
-              CSV importieren
+            <Link className="rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-medium text-ink/82" href="/import">
+              {t("home.importCsv")}
             </Link>
           </div>
         }
       />
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <StatCard hint="Gesamtzahl der aktuell gepflegten Artikel." icon={PackageOpen} label="Artikel" tone="accent" value={data?.length ?? 0} />
-        <StatCard hint="Summierter physischer Bestand aus allen Bestandsbewegungen." icon={Warehouse} label="Bestand" value={totalStock.toFixed(0)} />
-        <StatCard hint="Aktuell reservierte Menge, die den verfügbaren Bestand reduziert." icon={ShieldCheck} label="Reservierungen" value={reservedUnits.toFixed(0)} />
-        <StatCard hint="Inventuren in Draft oder Review." icon={ClipboardList} label="Offene Inventuren" tone={openSessions.length ? "warning" : "default"} value={openSessions.length} />
+        <StatCard href="/items" hint="Gesamtzahl der aktuell gepflegten Artikel." icon={PackageOpen} label={t("home.items")} tone="accent" value={data?.length ?? 0} />
+        <StatCard href="/items" hint="Summierter physischer Bestand aus allen Bestandsbewegungen." icon={Warehouse} label={t("home.stock")} value={totalStock.toFixed(0)} />
+        <StatCard href="/items?filter=reserved" hint="Aktuell reservierte Menge, die den verfügbaren Bestand reduziert." icon={ShieldCheck} label={t("home.reservations")} value={reservedUnits.toFixed(0)} />
+        <StatCard href="/inventory" hint="Inventuren in Draft oder Review." icon={ClipboardList} label={t("home.openInventories")} tone={openSessions.length ? "warning" : "default"} value={openSessions.length} />
       </div>
       <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
         <SectionCard
           action={
-            <Link className="rounded-full border border-border bg-white px-4 py-2 text-sm" href="/items">
+            <Link className="rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium" href="/items">
               Alle Artikel
             </Link>
           }
           description="Die häufigsten nächsten Schritte direkt von der Startseite."
           icon={ArrowRight}
-          title="Quick Actions"
+          title={t("home.quickActions")}
         >
           <div className="grid gap-3 md:grid-cols-2">
-            <Link className="rounded-3xl border border-border/80 bg-surface/80 p-4 transition hover:bg-white" href="/items/new">
-              <p className="text-sm font-semibold">Artikel erfassen</p>
-              <p className="mt-1 text-sm text-ink/68">Kernstammdaten und Lagerplatz sofort anlegen.</p>
-            </Link>
-            <Link className="rounded-3xl border border-border/80 bg-surface/80 p-4 transition hover:bg-white" href="/storage">
+            {canWriteItems ? (
+              <Link className="rounded-xl border border-border bg-surface-strong p-4 transition hover:border-accent/25 hover:bg-surface" href="/items/new">
+                <p className="text-sm font-semibold">Artikel erfassen</p>
+                <p className="mt-1 text-sm text-ink/68">Kernstammdaten und Lagerplatz sofort anlegen.</p>
+              </Link>
+            ) : null}
+            <Link className="rounded-xl border border-border bg-surface-strong p-4 transition hover:border-accent/25 hover:bg-surface" href="/storage">
               <p className="text-sm font-semibold">Lagerstruktur pflegen</p>
-              <p className="mt-1 text-sm text-ink/68">Locations, Shelves, Drawer und Bins aufbauen.</p>
+              <p className="mt-1 text-sm text-ink/68">Lagerorte, Regale, Schubladen und Fächer aufbauen.</p>
             </Link>
-            <Link className="rounded-3xl border border-border/80 bg-surface/80 p-4 transition hover:bg-white" href="/inventory">
+            <Link className="rounded-xl border border-border bg-surface-strong p-4 transition hover:border-accent/25 hover:bg-surface" href="/inventory">
               <p className="text-sm font-semibold">Inventur weiterführen</p>
-              <p className="mt-1 text-sm text-ink/68">Sessions öffnen, Rows prüfen und finalisieren.</p>
+              <p className="mt-1 text-sm text-ink/68">Inventuren öffnen, Zeilen prüfen und finalisieren.</p>
             </Link>
-            <Link className="rounded-3xl border border-border/80 bg-surface/80 p-4 transition hover:bg-white" href="/admin/technical-fields">
-              <p className="text-sm font-semibold">Attribut-Sets steuern</p>
-              <p className="mt-1 text-sm text-ink/68">Kategorien, Typen und globale Felddefinitionen verwalten.</p>
-            </Link>
+            {canAccessAdmin ? (
+              <Link className="rounded-xl border border-border bg-surface-strong p-4 transition hover:border-accent/25 hover:bg-surface" href="/admin/technical-fields">
+                <p className="text-sm font-semibold">Attribut-Sets steuern</p>
+                <p className="mt-1 text-sm text-ink/68">Kategorien, Typen und globale Felddefinitionen verwalten.</p>
+              </Link>
+            ) : null}
           </div>
         </SectionCard>
-        <SectionCard description="Diese Punkte brauchen als Nächstes Aufmerksamkeit." icon={AlertTriangle} title="Hinweise">
+        <SectionCard description="Diese Punkte brauchen als Nächstes Aufmerksamkeit." icon={AlertTriangle} title={t("home.hints")}>
           <div className="space-y-3">
-            <DataRow
-              action={<StatusPill tone={lowStock.length ? "warning" : "success"}>{lowStock.length ? "Prüfen" : "Stabil"}</StatusPill>}
-              description="Artikel mit aktuellem Bestand kleiner oder gleich Mindestbestand."
-              meta={`${lowStock.length} Treffer`}
-              title="Low Stock"
-            />
-            <DataRow
-              action={<StatusPill tone={itemsWithMissingAttributes.length ? "warning" : "success"}>{itemsWithMissingAttributes.length ? "Offen" : "Komplett"}</StatusPill>}
-              description="Artikel mit fehlenden Pflichtattributen aus den wirksamen Attribut-Sets."
-              meta={`${itemsWithMissingAttributes.length} Artikel`}
-              title="Pflichtattribute"
-            />
-            <DataRow
-              action={<StatusPill tone={openSessions.length ? "accent" : "neutral"}>{openSessions.length ? "Aktiv" : "Keine offenen Sessions"}</StatusPill>}
-              description="Sessions, die noch in Draft oder Review stehen."
-              meta={`${openSessions.length} Sessions`}
-              title="Inventurstatus"
-            />
+            <Link
+              className="block rounded-xl transition hover:ring-2 hover:ring-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              href="/items?filter=low-stock"
+            >
+              <DataRow
+                action={<StatusPill tone={lowStock.length ? "warning" : "success"}>{lowStock.length ? "Prüfen" : "Stabil"}</StatusPill>}
+                description="Artikel mit aktuellem Bestand kleiner oder gleich Mindestbestand."
+                interactive
+                meta={`${lowStock.length} Treffer`}
+                title={t("home.lowStock")}
+              />
+            </Link>
+            <Link
+              className="block rounded-xl transition hover:ring-2 hover:ring-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              href="/items?filter=missing-attributes"
+            >
+              <DataRow
+                action={<StatusPill tone={itemsWithMissingAttributes.length ? "warning" : "success"}>{itemsWithMissingAttributes.length ? "Offen" : "Komplett"}</StatusPill>}
+                description="Artikel mit fehlenden Pflichtattributen aus den wirksamen Attribut-Sets."
+                interactive
+                meta={`${itemsWithMissingAttributes.length} Artikel`}
+                title={t("home.requiredAttributes")}
+              />
+            </Link>
+            <Link
+              className="block rounded-xl transition hover:ring-2 hover:ring-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              href="/inventory"
+            >
+              <DataRow
+                action={<StatusPill tone={openSessions.length ? "accent" : "neutral"}>{openSessions.length ? "Aktiv" : "Keine offenen Inventuren"}</StatusPill>}
+                description="Inventuren, die noch im Entwurf oder in Prüfung stehen."
+                interactive
+                meta={`${openSessions.length} Inventuren`}
+                title={t("home.inventoryStatus")}
+              />
+            </Link>
           </div>
         </SectionCard>
       </div>
       <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr]">
         <SectionCard
           action={
-            <Link className="rounded-full border border-border bg-white px-4 py-2 text-sm" href="/items">
+            <Link className="rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium" href="/items">
               Artikelliste
             </Link>
           }
           description="Zuletzt gepflegte oder importierte Artikel."
           icon={PackageOpen}
-          title="Letzte Artikel"
+          title={t("home.recentItems")}
         >
           {recent.length === 0 ? (
             <EmptyState
               action={
-                <Link className="rounded-full border border-border px-4 py-2 text-sm" href="/items/new">
-                  Ersten Artikel anlegen
-                </Link>
+                canWriteItems ? (
+                  <Link className="rounded-xl border border-border px-4 py-2 text-sm font-medium" href="/items/new">
+                    {t("home.firstItem")}
+                  </Link>
+                ) : null
               }
               description="Lege den ersten Artikel an oder importiere eine CSV."
-              title="Noch keine Artikel"
+              title={t("home.noItems")}
             />
           ) : (
             <div className="space-y-3">
               {recent.map((item) => (
-                <DataRow
-                  action={
-                    <Link className="rounded-full border border-border px-3 py-1 text-sm" href={`/items/${item.id}`}>
-                      Öffnen
-                    </Link>
-                  }
-                  description={item.manufacturer || "Ohne Hersteller"}
+                <Link
+                  className="block rounded-xl transition hover:ring-2 hover:ring-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  href={`/items/${item.id}`}
                   key={item.id}
-                  meta={
-                    <div className="flex flex-wrap justify-end gap-2">
-                      {(item.minimum_stock ?? 0) > 0 && item.current_stock <= (item.minimum_stock ?? 0) ? <StatusPill tone="warning">Low Stock</StatusPill> : null}
-                      {(item.missing_required_attributes?.length ?? 0) > 0 ? <StatusPill tone="warning">Attribute fehlen</StatusPill> : null}
-                      <StatusPill tone="neutral">{item.available_stock} verfügbar</StatusPill>
-                    </div>
-                  }
-                  title={item.name}
-                />
+                >
+                  <DataRow
+                    description={item.manufacturer || "Ohne Hersteller"}
+                    interactive
+                    meta={
+                      <div className="flex flex-wrap justify-end gap-2">
+                        {(item.minimum_stock ?? 0) > 0 && item.current_stock <= (item.minimum_stock ?? 0) ? <StatusPill tone="warning">Low Stock</StatusPill> : null}
+                        {(item.missing_required_attributes?.length ?? 0) > 0 ? <StatusPill tone="warning">Attribute fehlen</StatusPill> : null}
+                        <StatusPill tone="neutral">{item.available_stock} {t("home.available")}</StatusPill>
+                      </div>
+                    }
+                    title={
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-surface">
+                          {item.title_image_url ? (
+                            <img alt={item.name} className="h-full w-full object-cover" src={getApiUrl(item.title_image_url)} />
+                          ) : (
+                            <PackageOpen className="h-5 w-5 text-accent" />
+                          )}
+                        </div>
+                        <span className="min-w-0 truncate">{item.name}</span>
+                      </div>
+                    }
+                  />
+                </Link>
               ))}
             </div>
           )}
         </SectionCard>
         <SectionCard
           action={
-            <Link className="rounded-full border border-border bg-white px-4 py-2 text-sm" href="/inventory">
-              Alle Sessions
+            <Link className="rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium" href="/inventory">
+              Alle Inventuren
             </Link>
           }
-          description="Offene Sessions und ihr aktueller Zustand."
+          description="Offene Inventuren und ihr aktueller Zustand."
           icon={ClipboardList}
-          title="Inventur-Board"
+          title={t("home.inventoryBoard")}
         >
           {!openSessions.length ? (
-            <EmptyState description="Es gibt aktuell keine offenen Inventur-Sessions." title="Inventur ist aufgeräumt" />
+            <EmptyState description="Es gibt aktuell keine offenen Inventuren." title={t("home.inventoryClean")} />
           ) : (
             <div className="space-y-3">
               {openSessions.slice(0, 4).map((session) => (
-                <DataRow
-                  action={<StatusPill tone={session.status === "REVIEW" ? "warning" : "accent"}>{session.status}</StatusPill>}
-                  description={`${session.rows.length} Rows in dieser Session.`}
+                <Link
+                  className="block rounded-xl transition hover:ring-2 hover:ring-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  href={`/inventory/${session.id}`}
                   key={session.id}
-                  meta={
-                    <Link className="rounded-full border border-border px-3 py-1 text-sm" href={`/inventory/${session.id}`}>
-                      Öffnen
-                    </Link>
-                  }
-                  title={session.name}
-                />
+                >
+                  <DataRow
+                    action={<StatusPill tone={session.status === "REVIEW" ? "warning" : "accent"}>{session.status}</StatusPill>}
+                    description={`${session.rows.length} Zeilen in dieser Inventur.`}
+                    interactive
+                    meta={`${session.rows.filter((row) => row.status === "COUNTED" || row.status === "REVIEWED").length} geprüft`}
+                    title={session.name}
+                  />
+                </Link>
               ))}
             </div>
           )}

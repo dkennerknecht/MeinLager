@@ -6,7 +6,7 @@ export function Toolbar({ children, className }: { children: ReactNode; classNam
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 rounded-[28px] border border-border/85 bg-white/80 p-4 shadow-panel md:flex-row md:flex-wrap md:items-center",
+        "flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4 shadow-panel md:flex-row md:flex-wrap md:items-center",
         className
       )}
     >

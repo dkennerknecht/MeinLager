@@ -1,5 +1,5 @@
 import { apiFetch, uploadFetch } from "@/lib/api";
-import { CsvValidationResult } from "@/features/import-export/types";
+import { BrotherPtouchLabelScope, CsvValidationResult, ExportRunResponse } from "@/features/import-export/types";
 
 export async function validateImport(file: File) {
   const formData = new FormData();
@@ -16,5 +16,18 @@ export async function uploadImportRun(file: File) {
 export async function applyImportRun(runId: string) {
   return apiFetch<{ id: string; status: string; summary_json?: Record<string, unknown> }>(`/api/v1/import/items/csv/apply/${runId}`, {
     method: "POST"
+  });
+}
+
+export async function exportBrotherPtouchLabels(payload: {
+  web_origin: string;
+  scope: BrotherPtouchLabelScope;
+  location_ids?: string[];
+  shelf_ids?: string[];
+  drawer_ids?: string[];
+}) {
+  return apiFetch<ExportRunResponse>("/api/v1/export/labels/brother-p-touch/csv", {
+    method: "POST",
+    body: JSON.stringify(payload),
   });
 }

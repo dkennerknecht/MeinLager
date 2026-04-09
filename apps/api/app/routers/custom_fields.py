@@ -22,15 +22,15 @@ def _to_schema(field) -> CustomFieldResponse:
 
 
 @router.get("", response_model=list[CustomFieldResponse])
-def list_custom_fields(db: Session = Depends(get_db), _=Depends(require_role("READ"))):
+def list_custom_fields(db: Session = Depends(get_db), _=Depends(require_role("VIEWER"))):
     return [_to_schema(field) for field in CustomFieldService(db).list_fields()]
 
 
 @router.post("", response_model=CustomFieldResponse)
-def create_custom_field(payload: CustomFieldCreate, db: Session = Depends(get_db), _=Depends(require_role("ADMIN"))):
+def create_custom_field(payload: CustomFieldCreate, db: Session = Depends(get_db), _=Depends(require_role("ADMINISTRATOR"))):
     return _to_schema(CustomFieldService(db).create_field(payload.model_dump()))
 
 
 @router.patch("/{field_id}", response_model=CustomFieldResponse)
-def update_custom_field(field_id: str, payload: CustomFieldUpdate, db: Session = Depends(get_db), _=Depends(require_role("ADMIN"))):
+def update_custom_field(field_id: str, payload: CustomFieldUpdate, db: Session = Depends(get_db), _=Depends(require_role("ADMINISTRATOR"))):
     return _to_schema(CustomFieldService(db).update_field(field_id, payload.model_dump(exclude_unset=True)))

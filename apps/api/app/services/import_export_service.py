@@ -4,7 +4,7 @@ from pathlib import Path
 
 from fastapi import UploadFile
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.errors import api_error
 from app.integrations.file_storage import LocalFileStorage
@@ -12,6 +12,7 @@ from app.models.category import Category, ItemType
 from app.models.import_export import ExportRun, ExportRunStatus, ExportRunType, ImportRun, ImportRunStatus, ImportRunType
 from app.models.item import Item
 from app.models.storage import ItemStorageAssignment, StorageDrawer, StorageShelf
+from app.schemas.import_export import BrotherPtouchLabelExportRequest, BrotherPtouchLabelScope
 from app.models.user import User
 from app.services.item_service import ItemService
 from app.services.reservation_service import ReservationService
@@ -162,8 +163,8 @@ class ImportExportService:
                     {
                         "label_type": "DRAWER",
                         "entity_id": str(drawer.id),
-                        "title": drawer.label or drawer.code,
-                        "subtitle": drawer.code,
+                        "title": drawer.code,
+                        "subtitle": self._format_drawer_label(drawer),
                         "storage_label": self._format_drawer_label(drawer),
                         "qr_value": str(drawer.id),
                         "link_url": f"/storage/drawers/{drawer.id}",
@@ -173,10 +174,113 @@ class ImportExportService:
             raise api_error(400, "LABEL_EXPORT_INVALID_TARGET", "Unsupported label target type.")
         return self._write_export("exports/labels", ExportRunType.CSV_LABEL_EXPORT, rows, actor_user)
 
-    def _write_export(self, subdir: str, run_type: ExportRunType, rows: list[dict], actor_user: User | None) -> ExportRun:
+    def export_brother_ptouch_labels_csv(self, payload: BrotherPtouchLabelExportRequest, actor_user: User | None = None) -> ExportRun:
+        web_origin = payload.web_origin.strip().rstrip("/")
+        if not web_origin:
+            raise api_error(400, "BROTHER_LABEL_WEB_ORIGIN_REQUIRED", "Web origin is required.")
+
+        shelves, drawers = self._resolve_brother_ptouch_label_scope(payload)
+        rows: list[dict] = []
+        for shelf in shelves:
+            rows.append(
+                {
+                    "Type": "Shelf",
+                    "URL zum Drawer/Shelf": f"{web_origin}/storage/shelves/{shelf.id}",
+                    "Shelf Code": shelf.code,
+                    "Drawer Code": "",
+                    "Label": shelf.label or f"Shelf-{shelf.code}",
+                }
+            )
+        for drawer in drawers:
+            shelf_code = drawer.shelf.code if drawer.shelf else ""
+            drawer_code = f"{shelf_code}-{drawer.code}" if shelf_code else drawer.code
+            rows.append(
+                {
+                    "Type": "Drawer",
+                    "URL zum Drawer/Shelf": f"{web_origin}/storage/drawers/{drawer.id}",
+                    "Shelf Code": shelf_code,
+                    "Drawer Code": drawer_code,
+                    "Label": f"Drawer-{drawer.code}",
+                }
+            )
+        return self._write_export(
+            "exports/labels",
+            ExportRunType.CSV_LABEL_EXPORT,
+            rows,
+            actor_user,
+            fieldnames=["Type", "URL zum Drawer/Shelf", "Shelf Code", "Drawer Code", "Label"],
+            delimiter=";",
+        )
+
+    def _resolve_brother_ptouch_label_scope(self, payload: BrotherPtouchLabelExportRequest) -> tuple[list[StorageShelf], list[StorageDrawer]]:
+        try:
+            scope = BrotherPtouchLabelScope(payload.scope)
+        except ValueError as exc:
+            raise api_error(400, "BROTHER_LABEL_INVALID_SCOPE", "Unsupported Brother P-touch label export scope.") from exc
+
+        if scope != BrotherPtouchLabelScope.ALL and not (payload.location_ids or payload.shelf_ids or payload.drawer_ids):
+            raise api_error(400, "BROTHER_LABEL_SELECTION_REQUIRED", "A selection is required for this label export scope.")
+
+        shelf_stmt = select(StorageShelf).options(selectinload(StorageShelf.location))
+        drawer_stmt = select(StorageDrawer).options(selectinload(StorageDrawer.shelf).selectinload(StorageShelf.location))
+
+        if scope == BrotherPtouchLabelScope.ALL:
+            shelves = list(self.db.scalars(shelf_stmt).all())
+            drawers = list(self.db.scalars(drawer_stmt).all())
+        elif scope == BrotherPtouchLabelScope.LOCATIONS:
+            location_ids = list(dict.fromkeys(payload.location_ids))
+            shelves = list(self.db.scalars(shelf_stmt.where(StorageShelf.location_id.in_(location_ids))).all())
+            drawers = list(
+                self.db.scalars(
+                    drawer_stmt.join(StorageShelf, StorageDrawer.shelf_id == StorageShelf.id).where(StorageShelf.location_id.in_(location_ids))
+                ).all()
+            )
+        elif scope == BrotherPtouchLabelScope.SHELVES:
+            shelf_ids = list(dict.fromkeys(payload.shelf_ids))
+            shelves = list(self.db.scalars(shelf_stmt.where(StorageShelf.id.in_(shelf_ids))).all())
+            drawers = list(self.db.scalars(drawer_stmt.where(StorageDrawer.shelf_id.in_(shelf_ids))).all())
+        elif scope == BrotherPtouchLabelScope.DRAWERS:
+            drawer_ids = list(dict.fromkeys(payload.drawer_ids))
+            shelves = []
+            drawers = list(self.db.scalars(drawer_stmt.where(StorageDrawer.id.in_(drawer_ids))).all())
+
+        return self._sort_shelves(shelves), self._sort_drawers(drawers)
+
+    def _sort_shelves(self, shelves: list[StorageShelf]) -> list[StorageShelf]:
+        return sorted(
+            shelves,
+            key=lambda shelf: (
+                (shelf.location.code or shelf.location.name or "") if shelf.location else "",
+                shelf.code or "",
+            ),
+        )
+
+    def _sort_drawers(self, drawers: list[StorageDrawer]) -> list[StorageDrawer]:
+        return sorted(
+            drawers,
+            key=lambda drawer: (
+                (drawer.shelf.location.code or drawer.shelf.location.name or "") if drawer.shelf and drawer.shelf.location else "",
+                drawer.shelf.code if drawer.shelf else "",
+                self._natural_code_sort_key(drawer.code or ""),
+            ),
+        )
+
+    def _natural_code_sort_key(self, value: str) -> tuple[int, str]:
+        return (int(value), value) if value.isdigit() else (10**9, value)
+
+    def _write_export(
+        self,
+        subdir: str,
+        run_type: ExportRunType,
+        rows: list[dict],
+        actor_user: User | None,
+        fieldnames: list[str] | None = None,
+        delimiter: str = ",",
+    ) -> ExportRun:
         output = StringIO()
-        if rows:
-            writer = csv.DictWriter(output, fieldnames=list(rows[0].keys()))
+        export_fieldnames = fieldnames or (list(rows[0].keys()) if rows else None)
+        if export_fieldnames:
+            writer = csv.DictWriter(output, fieldnames=export_fieldnames, delimiter=delimiter)
             writer.writeheader()
             writer.writerows(rows)
         file_name, relative_path = self.storage.save_bytes(subdir, f"{run_type.value.lower()}.csv", output.getvalue().encode())
@@ -240,15 +344,13 @@ class ImportExportService:
         return " / ".join(part for part in parts if part)
 
     def _format_shelf_subtitle(self, shelf: StorageShelf) -> str:
-        parts = [f"Level {shelf.level_code}" if shelf.level_code else None, f"Row {shelf.row_code}" if shelf.row_code else None]
-        return " | ".join(part for part in parts if part)
+        return shelf.label or ""
 
     def _format_shelf_label(self, shelf: StorageShelf) -> str:
         parts = [
             shelf.location.code if shelf.location and shelf.location.code else None,
             shelf.code,
-            shelf.level_code,
-            shelf.row_code,
+            shelf.label if shelf.label and shelf.label != shelf.code else None,
         ]
         return " / ".join(part for part in parts if part)
 

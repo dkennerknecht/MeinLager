@@ -23,14 +23,14 @@ export function Sheet({
     return null;
   }
   return (
-    <div className="fixed inset-0 z-50 flex bg-ink/28 backdrop-blur-[2px] md:hidden">
+    <div className="fixed inset-0 z-50 flex bg-ink/28 backdrop-blur-[2px] lg:hidden">
       <div className="ml-auto w-[88vw] max-w-sm p-3">
-        <Card className={cn("h-full space-y-4 overflow-y-auto bg-[#f6f3ee]", className)}>
+        <Card className={cn("h-full space-y-4 overflow-y-auto bg-surface", className)}>
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-base font-semibold">{title}</h3>
             <button
               aria-label="Navigation schliessen"
-              className="rounded-full border border-border bg-white p-2 text-ink"
+              className="rounded-full border border-border bg-surface-strong p-2 text-ink"
               onClick={onClose}
               type="button"
             >

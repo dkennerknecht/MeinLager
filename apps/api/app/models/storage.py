@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from sqlalchemy import ForeignKey, String, UniqueConstraint
+from sqlalchemy import ForeignKey, JSON, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import ModelBase, TimestampMixin
@@ -21,8 +21,8 @@ class StorageShelf(ModelBase, TimestampMixin):
 
     location_id: Mapped[str] = mapped_column(ForeignKey("storage_locations.id", ondelete="CASCADE"))
     code: Mapped[str] = mapped_column(String(80))
-    level_code: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
-    row_code: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    label: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    layout_blocks: Mapped[Optional[list[dict[str, int]]]] = mapped_column(JSON, nullable=True)
 
     location = relationship("StorageLocation")
 

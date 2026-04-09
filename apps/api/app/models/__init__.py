@@ -39,6 +39,7 @@ from app.models.technical_fields import (
     ItemAttributeValue,
 )
 from app.models.user import User, UserIdentity
+from app.models.user_settings import ThemeMode, ThemePlate, UserSettings
 
 __all__ = [
     "AiCountRun",
@@ -84,5 +85,8 @@ __all__ = [
     "SuggestionCatalogValue",
     "User",
     "UserIdentity",
+    "UserSettings",
     "UserRole",
+    "ThemeMode",
+    "ThemePlate",
 ]

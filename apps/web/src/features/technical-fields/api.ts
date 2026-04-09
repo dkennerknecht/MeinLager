@@ -10,3 +10,6 @@ export const addAttributeToSet = (setId: string, payload: Record<string, unknown
 
 export const assignAttributeSet = (setId: string, payload: Record<string, unknown>) =>
   apiFetch(`/api/v1/attribute-sets/${setId}/assignments`, { method: "POST", body: JSON.stringify(payload) });
+
+export const updateAttribute = (attributeId: string, payload: Record<string, unknown>) =>
+  apiFetch(`/api/v1/attributes/${attributeId}`, { method: "PATCH", body: JSON.stringify(payload) });

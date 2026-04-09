@@ -1,6 +1,7 @@
-from app.routers import ai, auth, custom_fields, health, import_export, inventory, items, meta, reservations, storage, technical_fields
+from app.routers import admin_users, ai, auth, custom_fields, health, import_export, inventory, items, meta, reservations, storage, technical_fields, users
 
 __all__ = [
+    "admin_users",
     "ai",
     "auth",
     "custom_fields",
@@ -12,4 +13,5 @@ __all__ = [
     "reservations",
     "storage",
     "technical_fields",
+    "users",
 ]

@@ -8,6 +8,7 @@ import { ClipboardList, Eye, FolderCheck } from "lucide-react";
 
 import { InventorySessionForm } from "@/components/inventory/inventory-session-form";
 import { DataRow } from "@/components/ui/data-row";
+import { AnchoredErrorNotice } from "@/components/ui/anchored-error-notice";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
@@ -40,47 +41,48 @@ export default function InventoryPage() {
     <div className="space-y-6">
       <PageHeader
         title="Inventur"
-        subtitle="Sessions"
-        description="Draft, Review und Finalize über session-basierte Inventuren."
-        meta={[`${data?.length ?? 0} Sessions`, `${statusCounts.FINALIZED ?? 0} finalisiert`]}
+        subtitle="Zählungen"
+        description="Entwürfe, Prüfung und Finalisierung für session-basierte Inventuren."
+        meta={[`${data?.length ?? 0} Inventuren`, `${statusCounts.FINALIZED ?? 0} finalisiert`]}
       />
       <div className="grid gap-4 md:grid-cols-3">
-        <StatCard icon={ClipboardList} label="Alle Sessions" tone="accent" value={data?.length ?? 0} />
-        <StatCard icon={Eye} label="Review" tone={(statusCounts.REVIEW ?? 0) > 0 ? "warning" : "default"} value={statusCounts.REVIEW ?? 0} />
-        <StatCard icon={FolderCheck} label="Finalized" value={statusCounts.FINALIZED ?? 0} />
+        <StatCard icon={ClipboardList} label="Alle Inventuren" tone="accent" value={data?.length ?? 0} />
+        <StatCard icon={Eye} label="In Prüfung" tone={(statusCounts.REVIEW ?? 0) > 0 ? "warning" : "default"} value={statusCounts.REVIEW ?? 0} />
+        <StatCard icon={FolderCheck} label="Finalisiert" value={statusCounts.FINALIZED ?? 0} />
       </div>
       <div className="grid gap-4 xl:grid-cols-[0.95fr_1.05fr]">
-        <SectionCard description="Neue Session direkt anlegen und anschließend Rows hinzufügen." icon={ClipboardList} title="Neue Inventur">
+        <SectionCard description="Neue Inventur direkt anlegen und anschließend Zeilen hinzufügen." icon={ClipboardList} title="Neue Inventur">
           <InventorySessionForm onSubmit={(values) => mutation.mutate(values)} />
-          {errorMessage ? <p className="text-sm text-red-600">{errorMessage}</p> : null}
         </SectionCard>
-        <SectionCard description="Sessions als kompakte Karten mit Status und Row-Anzahl." icon={Eye} title="Session-Board">
+        <SectionCard description="Inventuren als kompakte Karten mit Status und Zeilenanzahl." icon={Eye} title="Inventur-Board">
           {!data?.length ? (
-            <EmptyState title="Keine Inventur-Sessions" description="Lege eine neue Session an und füge Rows hinzu." />
+            <EmptyState title="Keine Inventuren" description="Lege eine neue Inventur an und füge Zeilen hinzu." />
           ) : (
             <div className="space-y-3">
               {data.map((session) => (
-                <DataRow
-                  action={
-                    <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  className="block rounded-xl transition hover:ring-2 hover:ring-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  href={`/inventory/${session.id}`}
+                  key={session.id}
+                >
+                  <DataRow
+                    action={
                       <StatusPill tone={session.status === "FINALIZED" ? "success" : session.status === "REVIEW" ? "warning" : "accent"}>
                         {session.status}
                       </StatusPill>
-                      <Link className="rounded-full border border-border px-3 py-1 text-sm" href={`/inventory/${session.id}`}>
-                        Öffnen
-                      </Link>
-                    </div>
-                  }
-                  description={`${session.rows.length} Rows · Scope ${session.scope_type || "ALL"}`}
-                  key={session.id}
-                  meta={`${session.rows.filter((row) => row.status === "COUNTED" || row.status === "REVIEWED").length} geprüft`}
-                  title={session.name}
-                />
+                    }
+                    description={`${session.rows.length} Zeilen · Umfang ${session.scope_type || "ALL"}`}
+                    interactive
+                    meta={`${session.rows.filter((row) => row.status === "COUNTED" || row.status === "REVIEWED").length} geprüft`}
+                    title={session.name}
+                  />
+                </Link>
               ))}
             </div>
           )}
         </SectionCard>
       </div>
+      <AnchoredErrorNotice message={errorMessage} />
     </div>
   );
 }

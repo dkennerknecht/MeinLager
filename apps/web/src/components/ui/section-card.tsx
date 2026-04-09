@@ -23,16 +23,16 @@ export function SectionCard({
 }) {
   return (
     <Card className={cn("space-y-5", className)}>
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex items-center justify-between gap-4 border-b border-border pb-4">
         <div className="flex items-start gap-3">
           {Icon ? (
-            <span className="rounded-2xl bg-accent/10 p-2 text-accentDark">
-              <Icon className="h-5 w-5" />
+            <span className="rounded-xl border border-border bg-surface-strong p-2 text-accent">
+              <Icon className="h-4 w-4" />
             </span>
           ) : null}
-          <div className="space-y-1">
-            <h2 className="text-lg font-semibold text-ink">{title}</h2>
-            {description ? <p className="text-sm text-ink/68">{description}</p> : null}
+          <div>
+            <h2 className="text-base font-semibold text-ink md:text-lg">{title}</h2>
+            {description ? <p className="mt-1 text-sm leading-6 text-ink/64">{description}</p> : null}
           </div>
         </div>
         {action ? <div className="shrink-0">{action}</div> : null}

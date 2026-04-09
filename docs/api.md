@@ -15,6 +15,7 @@ Wichtige Module:
 - Attribute-Sets: Sets, Attribute, Assignments
 - Custom Fields: freie Zusatzfelder fuer Reservationen und Inventory Rows
 - Import/Export: CSV Validate, Apply, Export
+- Brother-P-touch Labels: `POST /api/v1/export/labels/brother-p-touch/csv`
 - AI: Bildzaehlung als Vorschlag
 
 Fehlerformat:

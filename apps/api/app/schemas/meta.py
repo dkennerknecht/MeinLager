@@ -48,19 +48,21 @@ class SuggestionCatalogValueCreate(BaseModel):
     aliases_json: list[str] | None = None
 
 
-class SuggestionCatalogResponse(BaseModel):
-    id: str
-    key: str
-    label: str
-    normalization_mode: str
-
-
 class SuggestionHitResponse(BaseModel):
     id: str | None = None
     value: str
     canonical_value: str | None = None
 
 
+class SuggestionCatalogResponse(BaseModel):
+    id: str
+    key: str
+    label: str
+    normalization_mode: str
+    values: list[SuggestionHitResponse] = []
+
+
 class MetaResponse(BaseModel):
     categories: list[CategoryResponse]
     item_types: list[ItemTypeResponse]
+    units: list[SuggestionHitResponse] = []

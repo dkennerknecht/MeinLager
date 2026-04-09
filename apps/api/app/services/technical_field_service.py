@@ -1,4 +1,5 @@
 from collections import defaultdict
+import re
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -22,6 +23,7 @@ class TechnicalFieldService:
         self.db.flush()
         for attribute in attributes:
             payload = attribute.copy()
+            self._validate_attribute_key(payload["key"])
             payload["data_type"] = AttributeDataType(payload["data_type"])
             self.db.add(Attribute(attribute_set_id=field_set.id, **payload))
         self.db.commit()
@@ -42,6 +44,7 @@ class TechnicalFieldService:
         field_set = self.repo.get_set(set_id)
         if not field_set:
             raise api_error(404, "ATTRIBUTE_SET_NOT_FOUND", "Attribute set not found.")
+        self._validate_attribute_key(payload["key"])
         if any(existing.key == payload["key"] for existing in field_set.attributes):
             raise api_error(409, "ATTRIBUTE_KEY_EXISTS", "Attribute key already exists in this set.")
         values = payload.copy()
@@ -56,6 +59,8 @@ class TechnicalFieldService:
         attribute = self.repo.get_attribute(attribute_id)
         if not attribute:
             raise api_error(404, "ATTRIBUTE_NOT_FOUND", "Attribute not found.")
+        if payload.get("key") is not None:
+            self._validate_attribute_key(payload["key"])
         for key, value in payload.items():
             if value is not None:
                 if key == "data_type":
@@ -165,3 +170,7 @@ class TechnicalFieldService:
         if attribute_set_id not in applicable_set_ids:
             raise api_error(400, "ATTRIBUTE_SET_NOT_APPLICABLE", "Attribute set is not assigned to this item context.")
         return self.add_attribute(attribute_set_id, payload)
+
+    def _validate_attribute_key(self, key: str) -> None:
+        if not re.fullmatch(r"[a-z][a-z0-9_]*", key):
+            raise api_error(422, "ATTRIBUTE_KEY_INVALID", "Attribute keys must use English snake_case identifiers.")

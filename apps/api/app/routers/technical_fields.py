@@ -41,29 +41,29 @@ def _field_set_schema(field_set) -> TechnicalFieldSetResponse:
 
 
 @router.get("/attribute-sets", response_model=list[TechnicalFieldSetResponse])
-def list_attribute_sets(db: Session = Depends(get_db), _=Depends(require_role("READ"))):
+def list_attribute_sets(db: Session = Depends(get_db), _=Depends(require_role("VIEWER"))):
     return [_field_set_schema(field_set) for field_set in TechnicalFieldService(db).repo.list_sets()]
 
 
 @router.post("/attribute-sets", response_model=TechnicalFieldSetResponse)
-def create_attribute_set(payload: TechnicalFieldSetCreate, db: Session = Depends(get_db), _=Depends(require_role("ADMIN"))):
+def create_attribute_set(payload: TechnicalFieldSetCreate, db: Session = Depends(get_db), _=Depends(require_role("ADMINISTRATOR"))):
     field_set = TechnicalFieldService(db).create_field_set(payload.name, payload.description, [entry.model_dump() for entry in payload.attributes])
     return _field_set_schema(field_set)
 
 
 @router.get("/attribute-sets/{set_id}", response_model=TechnicalFieldSetResponse)
-def get_attribute_set(set_id: str, db: Session = Depends(get_db), _=Depends(require_role("READ"))):
+def get_attribute_set(set_id: str, db: Session = Depends(get_db), _=Depends(require_role("VIEWER"))):
     return _field_set_schema(TechnicalFieldService(db).repo.get_set(set_id))
 
 
 @router.patch("/attribute-sets/{set_id}", response_model=TechnicalFieldSetResponse)
-def patch_attribute_set(set_id: str, payload: TechnicalFieldSetCreate, db: Session = Depends(get_db), _=Depends(require_role("ADMIN"))):
+def patch_attribute_set(set_id: str, payload: TechnicalFieldSetCreate, db: Session = Depends(get_db), _=Depends(require_role("ADMINISTRATOR"))):
     field_set = TechnicalFieldService(db).update_field_set(set_id, payload.name, payload.description)
     return _field_set_schema(field_set)
 
 
 @router.post("/attribute-sets/{set_id}/attributes", response_model=TechnicalFieldResponse)
-def add_attribute(set_id: str, payload: TechnicalFieldCreate, db: Session = Depends(get_db), _=Depends(require_role("ADMIN"))):
+def add_attribute(set_id: str, payload: TechnicalFieldCreate, db: Session = Depends(get_db), _=Depends(require_role("ADMINISTRATOR"))):
     attribute = TechnicalFieldService(db).add_attribute(set_id, payload.model_dump())
     return _attribute_schema(attribute)
 
@@ -73,14 +73,14 @@ def assign_attribute_set(
     set_id: str,
     payload: TechnicalFieldAssignmentCreate,
     db: Session = Depends(get_db),
-    _=Depends(require_role("ADMIN")),
+    _=Depends(require_role("ADMINISTRATOR")),
 ):
     assignment = TechnicalFieldService(db).assign_field_set(set_id, payload.category_id, payload.item_type_id, payload.position)
     return {"id": str(assignment.id)}
 
 
 @router.patch("/attributes/{attribute_id}", response_model=TechnicalFieldResponse)
-def patch_attribute(attribute_id: str, payload: TechnicalFieldUpdate, db: Session = Depends(get_db), _=Depends(require_role("ADMIN"))):
+def patch_attribute(attribute_id: str, payload: TechnicalFieldUpdate, db: Session = Depends(get_db), _=Depends(require_role("ADMINISTRATOR"))):
     attribute = TechnicalFieldService(db).update_attribute(attribute_id, payload.model_dump(exclude_unset=True))
     return _attribute_schema(attribute)
 
@@ -90,7 +90,7 @@ def create_attribute_from_item_context(
     item_id: str,
     payload: ItemAttributeDefinitionCreate,
     db: Session = Depends(get_db),
-    _=Depends(require_role("ADMIN")),
+    _=Depends(require_role("ADMINISTRATOR")),
 ):
     attribute = TechnicalFieldService(db).create_attribute_from_item_context(
         item_id,

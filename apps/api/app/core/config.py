@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     attachment_dir: str = "/data/attachments"
     backup_dir: str = "/data/backups"
     max_upload_size_mb: int = 10
+    max_item_images_per_item: int = 10
     oidc_issuer: str | None = None
     oidc_client_id: str | None = None
     oidc_client_secret: str | None = None
@@ -24,6 +25,7 @@ class Settings(BaseSettings):
     admin_email: str | None = None
     admin_password: str | None = None
     web_origin: str = "http://localhost:3000"
+    cors_origin_regex: str | None = None
 
     session_cookie_name: str = Field(default="meinlager_session")
 
@@ -34,6 +36,21 @@ class Settings(BaseSettings):
     @property
     def secure_cookies(self) -> bool:
         return self.environment.lower() in {"production", "staging"}
+
+    @property
+    def allowed_cors_origin_regex(self) -> str | None:
+        if self.cors_origin_regex:
+            return self.cors_origin_regex
+        if self.environment.lower() in {"development", "dev", "local"}:
+            return (
+                r"^https?://("
+                r"localhost|127\.0\.0\.1|0\.0\.0\.0|"
+                r"10(?:\.\d{1,3}){3}|"
+                r"192\.168(?:\.\d{1,3}){2}|"
+                r"172\.(?:1[6-9]|2\d|3[0-1])(?:\.\d{1,3}){2}"
+                r")(?::\d+)?$"
+            )
+        return None
 
 
 @lru_cache

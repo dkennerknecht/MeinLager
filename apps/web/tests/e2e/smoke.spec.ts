@@ -5,6 +5,32 @@ import { createItemViaApi, createMovementViaApi, fetchItemViaApi, getMeta, login
 
 test.describe.configure({ mode: "serial" });
 
+const adminEmail = process.env.ADMIN_EMAIL ?? "admin@meinlager.local";
+const adminPassword = process.env.ADMIN_PASSWORD ?? "meinlager-admin";
+
+test("unauthenticated settings route redirects to login and local login works", async ({ page }) => {
+  await page.goto("/settings");
+  await expect(page).toHaveURL(/\/login\?next=%2Fsettings/);
+  await expect(page.getByRole("heading", { name: "Mit lokalem Benutzer anmelden" })).toBeVisible();
+
+  await page.getByLabel("E-Mail").fill(adminEmail);
+  await page.getByLabel("Passwort").fill(adminPassword);
+  await page.getByRole("button", { name: "Anmelden" }).click();
+  await expect(page.getByRole("heading", { name: "Einstellungen" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Darstellung Dunkel auswählen" }).click();
+  await expect(page.getByText("Darstellung gespeichert.")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.themeMode)).toBe("dark");
+
+  await page.getByRole("button", { name: "Farbpalette Rot auswählen" }).click();
+  await expect(page.getByText("Farbpalette gespeichert.")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.themePlate)).toBe("red");
+
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.themeMode)).toBe("dark");
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.themePlate)).toBe("red");
+});
+
 test("login session bootstrap and item flow work in the browser", async ({ page, request }, testInfo) => {
   const cookieHeader = await loginAsAdmin(page, request);
   await page.goto("/");
@@ -60,20 +86,20 @@ test("inventory session flow can add rows and finalize", async ({ page, request 
   await page.goto("/inventory");
   const sessionName = `April Smoke ${Date.now()}`;
   await page.getByPlaceholder("Inventurname").fill(sessionName);
-  await page.getByRole("button", { name: "Session anlegen" }).click();
+  await page.getByRole("button", { name: "Inventur anlegen" }).click();
   await expect(page.getByText(sessionName).first()).toBeVisible();
   await page.getByRole("link", { name: "Öffnen" }).first().click();
 
-  await page.getByLabel("Artikel fuer Row").selectOption(item.id);
-  await page.getByRole("button", { name: "Row hinzufügen" }).click();
+  await page.getByLabel("Artikel für Inventurzeile").selectOption(item.id);
+  await page.getByRole("button", { name: "Zeile hinzufügen" }).click();
   await expect(page.getByText(/Erwartet/)).toBeVisible();
 
   await page.getByPlaceholder("Gezählter Bestand").fill("7");
-  await page.getByRole("button", { name: "Row speichern" }).click();
+  await page.getByRole("button", { name: "Zeile speichern" }).click();
   await expect(page.getByText("Delta 2")).toBeVisible();
 
   page.once("dialog", (dialog) => dialog.accept());
-  await page.getByRole("button", { name: "Finalize" }).click();
+  await page.getByRole("button", { name: "Finalisieren" }).click();
   await expect(page.getByText("Status: FINALIZED")).toBeVisible();
 
   const detail = await fetchItemViaApi(request, cookieHeader, item.id);
@@ -90,8 +116,8 @@ test("csv import validate and apply flow works", async ({ page, request }, testI
 
   await page.goto("/import");
   await page.locator('input[type="file"]').setInputFiles(csvPath);
-  await expect(page.getByText("Validation Summary")).toBeVisible();
-  await page.getByRole("button", { name: "Apply Import" }).click();
+  await expect(page.getByText("Import · Validierung")).toBeVisible();
+  await page.getByRole("button", { name: "Import anwenden" }).click();
   await expect(page.getByText("Import erfolgreich angewendet.")).toBeVisible();
 
   await page.goto("/items");

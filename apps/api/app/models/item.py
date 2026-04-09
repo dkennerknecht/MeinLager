@@ -17,9 +17,10 @@ class Item(ModelBase, TimestampMixin):
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     category_id: Mapped[Optional[str]] = mapped_column(ForeignKey("categories.id"), nullable=True)
     item_type_id: Mapped[Optional[str]] = mapped_column(ForeignKey("item_types.id"), nullable=True)
+    status: Mapped[str] = mapped_column(String(32), default="INCOMING", server_default="INCOMING", index=True)
     unit: Mapped[str] = mapped_column(String(32), default="pcs", server_default="pcs")
     minimum_stock: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 3), nullable=True)
 
     category = relationship("Category")
     item_type = relationship("ItemType")
-    images = relationship("ItemImage", back_populates="item", cascade="all, delete-orphan")
+    images = relationship("ItemImage", back_populates="item", cascade="all, delete-orphan", order_by="ItemImage.position")

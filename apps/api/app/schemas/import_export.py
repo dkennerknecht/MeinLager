@@ -1,4 +1,12 @@
 from pydantic import BaseModel
+from enum import StrEnum
+
+
+class BrotherPtouchLabelScope(StrEnum):
+    ALL = "ALL"
+    LOCATIONS = "LOCATIONS"
+    SHELVES = "SHELVES"
+    DRAWERS = "DRAWERS"
 
 
 class CsvValidationIssue(BaseModel):
@@ -28,3 +36,11 @@ class ExportRunResponse(BaseModel):
     status: str
     stored_file_path: str | None = None
     summary_json: dict | None = None
+
+
+class BrotherPtouchLabelExportRequest(BaseModel):
+    web_origin: str
+    scope: str
+    location_ids: list[str] = []
+    shelf_ids: list[str] = []
+    drawer_ids: list[str] = []
