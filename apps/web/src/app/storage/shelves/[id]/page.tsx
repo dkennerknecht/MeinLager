@@ -8,6 +8,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
 
 import { DataRow } from "@/components/ui/data-row";
+import { NotFoundPanel } from "@/components/ui/not-found-panel";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
 import { updateItem } from "@/features/items/api";
@@ -15,11 +16,12 @@ import { useItems } from "@/features/items/hooks";
 import { adjustDrawerBinCount } from "@/features/storage/api";
 import { useShelf, useStorageOverview } from "@/features/storage/hooks";
 import { getApiUrl } from "@/lib/env";
+import { isNotFoundError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 export default function ShelfPage() {
   const params = useParams<{ id: string }>();
-  const { data } = useShelf(params.id);
+  const { data, isLoading, error } = useShelf(params.id);
   const { data: storageOverview } = useStorageOverview();
   const queryClient = useQueryClient();
   const [selectedDrawerId, setSelectedDrawerId] = useState<string | null>(null);
@@ -58,6 +60,22 @@ export default function ShelfPage() {
         }>;
       }
     | undefined;
+
+  if (isLoading && !shelf) {
+    return <p>Lade Regal...</p>;
+  }
+
+  if (isNotFoundError(error)) {
+    return <NotFoundPanel kind="shelf" missingId={params.id} />;
+  }
+
+  if (error && !shelf) {
+    return <p className="text-sm text-danger">{error.message}</p>;
+  }
+
+  if (!shelf) {
+    return <NotFoundPanel kind="shelf" missingId={params.id} />;
+  }
 
   const overview = storageOverview as
     | {

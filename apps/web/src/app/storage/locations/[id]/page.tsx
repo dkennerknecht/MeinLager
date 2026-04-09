@@ -8,6 +8,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Layers3, Link2, Minus, PackageOpen, Plus, Search } from "lucide-react";
 
 import { DataRow } from "@/components/ui/data-row";
+import { NotFoundPanel } from "@/components/ui/not-found-panel";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
 import { updateItem } from "@/features/items/api";
@@ -15,6 +16,7 @@ import { useItems } from "@/features/items/hooks";
 import { adjustDrawerBinCount } from "@/features/storage/api";
 import { useStorageLocation } from "@/features/storage/hooks";
 import { getApiUrl } from "@/lib/env";
+import { isNotFoundError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 type DrawerRef = {
@@ -83,7 +85,7 @@ function drawerCountLabel(drawer: DrawerRef) {
 
 export default function StorageLocationPage() {
   const params = useParams<{ id: string }>();
-  const { data } = useStorageLocation(params.id);
+  const { data, isLoading, error } = useStorageLocation(params.id);
   const queryClient = useQueryClient();
   const [selectedDrawerId, setSelectedDrawerId] = useState<string | null>(null);
   const [assignQuery, setAssignQuery] = useState("");
@@ -92,6 +94,22 @@ export default function StorageLocationPage() {
   const [selectedBinId, setSelectedBinId] = useState<string | null>(null);
 
   const location = data as LocationDetail | undefined;
+
+  if (isLoading && !location) {
+    return <p>Lade Lagerort...</p>;
+  }
+
+  if (isNotFoundError(error)) {
+    return <NotFoundPanel kind="location" missingId={params.id} />;
+  }
+
+  if (error && !location) {
+    return <p className="text-sm text-danger">{error.message}</p>;
+  }
+
+  if (!location) {
+    return <NotFoundPanel kind="location" missingId={params.id} />;
+  }
 
   const shelves = useMemo(
     () =>

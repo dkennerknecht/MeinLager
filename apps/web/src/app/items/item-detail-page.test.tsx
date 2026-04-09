@@ -1,8 +1,9 @@
 import React from "react";
 import { render, screen } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 
 import ItemDetailPage from "@/app/items/[id]/page";
+import { ApiRequestError } from "@/lib/api";
 
 vi.mock("next/navigation", () => ({
   useParams: () => ({ id: "item-1" })
@@ -21,8 +22,21 @@ vi.mock("@tanstack/react-query", async () => {
   };
 });
 
+const useItemMock = vi.hoisted(() => vi.fn());
+
 vi.mock("@/features/items/hooks", () => ({
-  useItem: () => ({
+  useItem: (...args: unknown[]) => useItemMock(...args),
+  useMeta: () => ({
+    data: {
+      categories: [{ id: "cat-1", name: "Elektronik", icon_name: "Boxes" }],
+      item_types: [{ id: "type-1", name: "Messgerät", icon_name: "Package" }]
+    }
+  }),
+  useItemHistory: () => ({ data: [], isLoading: false })
+}));
+
+beforeEach(() => {
+  useItemMock.mockReturnValue({
     data: {
       id: "item-1",
       name: "Messgerät",
@@ -46,24 +60,30 @@ vi.mock("@/features/items/hooks", () => ({
       missing_required_attributes: ["voltage"],
       images: []
     },
-    isLoading: false
-  }),
-  useMeta: () => ({
-    data: {
-      categories: [{ id: "cat-1", name: "Elektronik", icon_name: "Boxes" }],
-      item_types: [{ id: "type-1", name: "Messgerät", icon_name: "Package" }]
-    }
-  }),
-  useItemHistory: () => ({ data: [], isLoading: false })
-}));
+    isLoading: false,
+    error: null
+  });
+});
 
 test("Item detail page renders dense workbench sections", () => {
   render(<ItemDetailPage />);
   expect(screen.getByText("Überblick")).toBeInTheDocument();
   expect(screen.getByText("Bestandslage")).toBeInTheDocument();
-  expect(screen.getByText("Reservierungen")).toBeInTheDocument();
-  expect(screen.getByText("Attribute")).toBeInTheDocument();
+  expect(screen.getByText("Aktive Reservierungen")).toBeInTheDocument();
   expect(screen.getByText("Verlauf")).toBeInTheDocument();
   expect(screen.getByText(/Pflichtattribute fehlen/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Artikel bearbeiten" })).toBeInTheDocument();
+});
+
+test("Item detail page renders a not-found panel for missing items", () => {
+  useItemMock.mockReturnValue({
+    data: undefined,
+    isLoading: false,
+    error: new ApiRequestError("Endpoint nicht verfügbar.", 404)
+  });
+
+  render(<ItemDetailPage />);
+
+  expect(screen.getByText("Artikel nicht gefunden")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Zur Artikelliste" })).toBeInTheDocument();
 });

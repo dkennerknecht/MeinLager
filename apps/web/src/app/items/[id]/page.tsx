@@ -13,6 +13,7 @@ import { ItemHistory } from "@/components/items/item-history";
 import { AnchoredErrorNotice } from "@/components/ui/anchored-error-notice";
 import { Card } from "@/components/ui/card";
 import { InfoList, InfoListItem } from "@/components/ui/info-list";
+import { NotFoundPanel } from "@/components/ui/not-found-panel";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -32,6 +33,7 @@ import { cancelReservation, fetchReservationTargetSuggestions, releaseReservatio
 import { useStorageOverview } from "@/features/storage/hooks";
 import { getApiUrl } from "@/lib/env";
 import { getNamedIcon } from "@/lib/icon-registry";
+import { isNotFoundError } from "@/lib/api";
 
 const inputClassName = "w-full rounded-2xl border border-border bg-surface px-4 py-3 text-sm text-ink outline-hidden";
 
@@ -109,7 +111,7 @@ function formatAttributeValue(attribute: OverviewAttribute) {
 export default function ItemDetailPage() {
   const params = useParams<{ id: string }>();
   const queryClient = useQueryClient();
-  const { data, isLoading } = useItem(params.id);
+  const { data, isLoading, error } = useItem(params.id);
   const { data: historyEntries = [], isLoading: isHistoryLoading } = useItemHistory(params.id);
   const { data: meta } = useMeta();
   const { data: storageOverview } = useStorageOverview();
@@ -255,8 +257,20 @@ export default function ItemDetailPage() {
     staleTime: 30_000,
   });
 
-  if (isLoading || !data) {
+  if (isLoading) {
     return <p>Lade Artikel...</p>;
+  }
+
+  if (isNotFoundError(error)) {
+    return <NotFoundPanel kind="item" missingId={params.id} />;
+  }
+
+  if (error && !data) {
+    return <p className="text-sm text-danger">{error.message}</p>;
+  }
+
+  if (!data) {
+    return <NotFoundPanel kind="item" missingId={params.id} />;
   }
 
   const category = meta?.categories.find((entry) => entry.id === data.category_id);

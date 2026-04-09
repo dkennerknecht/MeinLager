@@ -14,6 +14,10 @@ export class ApiRequestError extends Error {
   }
 }
 
+export function isNotFoundError(error: unknown): error is ApiRequestError {
+  return error instanceof ApiRequestError && error.status === 404;
+}
+
 function readErrorMessage(payload: unknown, response: Response): string {
   const messageFromError =
     typeof payload === "object" && payload !== null && "error" in payload && payload.error && typeof payload.error === "object" && "message" in payload.error

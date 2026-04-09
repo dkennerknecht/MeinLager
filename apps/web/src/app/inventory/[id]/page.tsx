@@ -11,6 +11,7 @@ import { UploadDropzone } from "@/components/ui/upload-dropzone";
 import { AnchoredErrorNotice } from "@/components/ui/anchored-error-notice";
 import { ConfirmAction } from "@/components/ui/confirm-action";
 import { DataRow } from "@/components/ui/data-row";
+import { NotFoundPanel } from "@/components/ui/not-found-panel";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
 import { StatCard } from "@/components/ui/stat-card";
@@ -23,11 +24,12 @@ import {
 } from "@/features/inventory/api";
 import { useInventorySession } from "@/features/inventory/hooks";
 import { useItems } from "@/features/items/hooks";
+import { isNotFoundError } from "@/lib/api";
 
 export default function InventoryDetailPage() {
   const params = useParams<{ id: string }>();
   const queryClient = useQueryClient();
-  const { data } = useInventorySession(params.id);
+  const { data, isLoading, error } = useInventorySession(params.id);
   const { data: items } = useItems();
   const [selectedItemId, setSelectedItemId] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -58,8 +60,20 @@ export default function InventoryDetailPage() {
     onError: (error: Error) => setErrorMessage(error.message)
   });
 
-  if (!data) {
+  if (isLoading) {
     return <p>Lade Inventur...</p>;
+  }
+
+  if (isNotFoundError(error)) {
+    return <NotFoundPanel kind="inventory" missingId={params.id} />;
+  }
+
+  if (error && !data) {
+    return <p className="text-sm text-danger">{error.message}</p>;
+  }
+
+  if (!data) {
+    return <NotFoundPanel kind="inventory" missingId={params.id} />;
   }
 
   const reviewedRows = data.rows.filter((row) => row.status === "COUNTED" || row.status === "REVIEWED").length;

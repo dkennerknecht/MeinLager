@@ -9,14 +9,16 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
+import { NotFoundPanel } from "@/components/ui/not-found-panel";
 import { updateItem } from "@/features/items/api";
 import { adjustDrawerBinCount } from "@/features/storage/api";
 import { useDrawer } from "@/features/storage/hooks";
 import { getApiUrl } from "@/lib/env";
+import { isNotFoundError } from "@/lib/api";
 
 export default function DrawerPage() {
   const params = useParams<{ id: string }>();
-  const { data } = useDrawer(params.id);
+  const { data, isLoading, error } = useDrawer(params.id);
   const queryClient = useQueryClient();
   const [binTarget, setBinTarget] = useState("");
   const [message, setMessage] = useState<string | null>(null);
@@ -37,6 +39,22 @@ export default function DrawerPage() {
       storage_path?: string | null;
     }>;
   } | undefined;
+
+  if (isLoading && !drawer) {
+    return <p>Lade Schublade...</p>;
+  }
+
+  if (isNotFoundError(error)) {
+    return <NotFoundPanel kind="drawer" missingId={params.id} />;
+  }
+
+  if (error && !drawer) {
+    return <p className="text-sm text-danger">{error.message}</p>;
+  }
+
+  if (!drawer) {
+    return <NotFoundPanel kind="drawer" missingId={params.id} />;
+  }
 
   const currentBinCount = drawer?.bin_count ?? 0;
 
