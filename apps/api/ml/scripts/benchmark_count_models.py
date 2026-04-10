@@ -41,6 +41,16 @@ def summarize(expected: list[int], predicted: list[int]) -> dict:
     }
 
 
+def summarize_by_split(rows: list[dict], prediction_key: str) -> dict:
+    grouped_expected: dict[str, list[int]] = {}
+    grouped_predicted: dict[str, list[int]] = {}
+    for row in rows:
+        split = row.get("split") or "unspecified"
+        grouped_expected.setdefault(split, []).append(int(row["expected_count"]))
+        grouped_predicted.setdefault(split, []).append(int(row[prediction_key]))
+    return {split: summarize(grouped_expected[split], grouped_predicted[split]) for split in sorted(grouped_expected)}
+
+
 def knn_predict_batch(x_train: np.ndarray, y_train: np.ndarray, x_eval: np.ndarray, k: int) -> np.ndarray:
     k = max(1, min(k, len(x_train)))
     predictions: list[float] = []
@@ -98,6 +108,7 @@ def main() -> None:
             "image": str(entry.image_path),
             "expected_count": int(entry.count),
             "opencv_count": cv_count,
+            "split": entry.split or "unspecified",
         }
 
         if has_ml:
@@ -113,10 +124,14 @@ def main() -> None:
 
     opencv_summary = summarize(expected, opencv_predictions)
     ml_summary = summarize(expected, ml_predictions) if has_ml else None
+    opencv_by_split = summarize_by_split(rows, "opencv_count")
+    ml_by_split = summarize_by_split(rows, "ml_count") if has_ml else None
 
     print("OpenCV summary:", opencv_summary)
+    print("OpenCV by split:", opencv_by_split)
     if ml_summary:
         print("Count-ML summary:", ml_summary)
+        print("Count-ML by split:", ml_by_split)
 
     for row in rows:
         if "ml_count" in row:
@@ -133,7 +148,11 @@ def main() -> None:
         report = {
             "dataset_csv": str(dataset_csv),
             "opencv": opencv_summary,
+            "opencv_by_split": opencv_by_split,
             "ml": ml_summary,
+            "ml_by_split": ml_by_split,
+            "model_version": str(model_artifact.get("model_version")) if model_artifact else None,
+            "trained_at": str(model_artifact.get("trained_at")) if model_artifact else None,
             "rows": rows,
         }
         report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
@@ -141,13 +160,14 @@ def main() -> None:
 
     if args.require_exact_count >= 0:
         target = int(args.require_exact_count)
-        opencv_exact = all(prediction == target for prediction in opencv_predictions)
-        ml_exact = all(prediction == target for prediction in ml_predictions) if has_ml else True
-        if not opencv_exact or not ml_exact:
-            raise SystemExit(
-                f"Exact-count requirement failed for target={target}. "
-                f"opencv_exact={opencv_exact} ml_exact={ml_exact}"
-            )
+        if has_ml:
+            ml_exact = all(prediction == target for prediction in ml_predictions)
+            if not ml_exact:
+                raise SystemExit(f"Exact-count requirement failed for target={target}. ml_exact={ml_exact}")
+        else:
+            opencv_exact = all(prediction == target for prediction in opencv_predictions)
+            if not opencv_exact:
+                raise SystemExit(f"Exact-count requirement failed for target={target}. opencv_exact={opencv_exact}")
 
 
 if __name__ == "__main__":

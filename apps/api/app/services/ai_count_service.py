@@ -1,10 +1,12 @@
 from decimal import Decimal
 
+from fastapi import HTTPException
 from fastapi import UploadFile
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import api_error
+from app.integrations.count_ml_counter import CountMLImageCounter
 from app.integrations.opencv_counter import OpenCVImageCounter
 from app.integrations.openai import OpenAIImageCounter
 from app.models.ai import AiCountRun, AiCountRunStatus
@@ -20,13 +22,19 @@ from app.services.stock_service import StockService
 class AiCountService:
     def __init__(self, db: Session) -> None:
         self.db = db
-        self.provider = self._build_provider()
         self.item_service = ItemService(db)
         self.stock_service = StockService(db)
         self.inventory_repo = InventoryRepository(db)
         self.audit_service = AuditService(db)
 
-    async def count_from_image(self, upload: UploadFile, actor_user: User | None = None, item_id: str | None = None, inventory_row_id: str | None = None) -> AiCountRun:
+    async def count_from_image(
+        self,
+        upload: UploadFile,
+        actor_user: User | None = None,
+        item_id: str | None = None,
+        inventory_row_id: str | None = None,
+        provider_override: str | None = None,
+    ) -> AiCountRun:
         content = await upload.read()
         if upload.content_type not in ALLOWED_IMAGE_TYPES:
             raise api_error(400, "AI_VALIDATION_FAILED", "Unsupported image MIME type.")
@@ -44,13 +52,19 @@ class AiCountService:
         self.db.add(run)
         self.db.flush()
         try:
-            result = self.provider.count_image(content, upload.content_type or "application/octet-stream")
+            provider = self._build_provider(provider_override)
+            result = provider.count_image(content, upload.content_type or "application/octet-stream")
             run.result_count = result["result_count"]
             run.confidence = result["confidence"]
             run.grouped_result_json = result["grouped_result_json"]
             run.notes = result["notes"]
             run.raw_provider_response_json = result["raw_provider_response_json"]
             run.status = AiCountRunStatus.COMPLETED
+        except HTTPException:
+            run.status = AiCountRunStatus.FAILED
+            self.db.commit()
+            self.db.refresh(run)
+            raise
         except Exception as exc:  # pragma: no cover
             run.status = AiCountRunStatus.FAILED
             run.notes = str(exc)
@@ -192,6 +206,10 @@ class AiCountService:
         message = str(exc).lower()
         if "openai_api_key missing" in message:
             raise api_error(503, "AI_FEATURE_UNAVAILABLE", "AI count is unavailable because OPENAI_API_KEY is missing.")
+        if "count_ml_model_not_found" in message:
+            raise api_error(503, "AI_FEATURE_UNAVAILABLE", "AI count model is unavailable. Train or configure COUNT_ML_MODEL_PATH.")
+        if "count_ml_model_invalid" in message:
+            raise api_error(503, "AI_FEATURE_UNAVAILABLE", "AI count model artifact is invalid. Retrain the model and try again.")
         if "unable to decode image" in message:
             raise api_error(400, "AI_VALIDATION_FAILED", "Image cannot be decoded.")
         if "insufficient_quota" in message:
@@ -205,14 +223,31 @@ class AiCountService:
             )
         raise api_error(502, "AI_PROVIDER_ERROR", "KI-Zählung fehlgeschlagen. Bitte später erneut versuchen.")
 
-    def _build_provider(self):
-        provider_name = settings.ai_count_provider.strip().lower()
+    def _build_provider(self, provider_override: str | None = None):
+        provider_name = (provider_override or settings.ai_count_provider).strip().lower()
         if provider_name == "openai":
             return OpenAIImageCounter()
         if provider_name == "opencv":
             return OpenCVImageCounter()
+        if provider_name == "count_ml":
+            return CountMLImageCounter()
         raise api_error(
             503,
             "AI_FEATURE_UNAVAILABLE",
-            f"AI count provider '{settings.ai_count_provider}' is not supported.",
+            f"AI count provider '{provider_name}' is not supported.",
         )
+
+    @staticmethod
+    def serialize_run(run: AiCountRun) -> dict:
+        grouped = run.grouped_result_json if isinstance(run.grouped_result_json, dict) else {}
+        meta = grouped.get("meta") if isinstance(grouped.get("meta"), dict) else None
+        return {
+            "id": str(run.id),
+            "status": str(run.status),
+            "result_count": run.result_count,
+            "confidence": run.confidence,
+            "provider": grouped.get("provider"),
+            "model_version": grouped.get("model_version"),
+            "trained_at": grouped.get("trained_at"),
+            "meta": meta,
+        }

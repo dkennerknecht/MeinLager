@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import pickle
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -43,11 +45,16 @@ def knn_predict(x_train: np.ndarray, y_train: np.ndarray, x_eval: np.ndarray, k:
     return np.array(predictions, dtype=np.float32)
 
 
-def evaluate_split(name: str, expected: np.ndarray, predicted: np.ndarray) -> None:
+def evaluate_split(name: str, expected: np.ndarray, predicted: np.ndarray) -> dict:
     rounded = np.array([round_prediction(value) for value in predicted], dtype=np.int32)
     mae = float(np.mean(np.abs(rounded - expected)))
     exact = float(np.mean(rounded == expected))
     print(f"{name}: samples={len(expected)} mae={mae:.4f} exact_match={exact:.4f}")
+    return {
+        "samples": int(len(expected)),
+        "mae": round(mae, 4),
+        "exact_match_rate": round(exact, 4),
+    }
 
 
 def main() -> None:
@@ -82,8 +89,21 @@ def main() -> None:
 
     train_pred = knn_predict(x_train, y_train, x_train, k=args.k)
     test_pred = knn_predict(x_train, y_train, x_test, k=args.k)
-    evaluate_split("train", y_train, train_pred)
-    evaluate_split("test", y_test, test_pred)
+    train_metrics = evaluate_split("train", y_train, train_pred)
+    test_metrics = evaluate_split("test", y_test, test_pred)
+
+    trained_at = datetime.now(UTC).isoformat()
+    hash_input = "|".join(
+        [
+            str(dataset_csv),
+            trained_at,
+            str(len(entries)),
+            str(args.image_size),
+            str(args.k),
+            str(sorted({int(value) for value in targets})),
+        ]
+    ).encode("utf-8")
+    model_version = f"count-ml-{hashlib.sha256(hash_input).hexdigest()[:12]}"
 
     model_out.parent.mkdir(parents=True, exist_ok=True)
     artifact = {
@@ -96,10 +116,16 @@ def main() -> None:
         "sample_count": len(entries),
         "unique_counts": sorted({int(value) for value in targets}),
         "paths": paths,
+        "trained_at": trained_at,
+        "model_version": model_version,
+        "metrics": {
+            "train": train_metrics,
+            "test": test_metrics,
+        },
     }
     with model_out.open("wb") as file:
         pickle.dump(artifact, file)
-    print(f"Saved model to {model_out}")
+    print(f"Saved model to {model_out} ({model_version})")
 
 
 if __name__ == "__main__":

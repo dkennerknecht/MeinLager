@@ -13,6 +13,7 @@ COPY alembic.ini alembic.ini
 COPY alembic alembic
 COPY main.py main.py
 COPY app app
+COPY ml apps/api/ml
 
 EXPOSE 8000
 

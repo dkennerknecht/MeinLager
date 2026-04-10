@@ -52,6 +52,10 @@ ml-count-benchmark:
 	@if [ -z "$(DATASET_CSV)" ]; then echo "Usage: make ml-count-benchmark DATASET_CSV=... [MODEL=... ] [EXACT=22]"; exit 1; fi
 	$(PYTHON_API) apps/api/ml/scripts/benchmark_count_models.py --dataset-csv $(DATASET_CSV) $(if $(MODEL),--model $(MODEL),) $(if $(EXACT),--require-exact-count $(EXACT),)
 
+ml-count-retrain:
+	@if [ -z "$(DATASET_CSV)" ]; then echo "Usage: make ml-count-retrain DATASET_CSV=... [ACTIVE_MODEL=apps/api/ml/models/count-regressor.user22.pkl] [GATE_EXACT_MIN=0.95]"; exit 1; fi
+	$(PYTHON_API) apps/api/ml/scripts/retrain_count_regressor.py --dataset-csv $(DATASET_CSV) --active-model "$(or $(ACTIVE_MODEL),apps/api/ml/models/count-regressor.user22.pkl)" --gate-exact-min "$(or $(GATE_EXACT_MIN),0.95)" $(if $(MODEL_OUT),--model-out "$(MODEL_OUT)",) $(if $(REPORT_DIR),--report-dir "$(REPORT_DIR)",)
+
 ml-train:
 	$(PYTHON_API) apps/api/ml/scripts/train_yolo.py --data apps/api/ml/config/dataset.example.yaml
 

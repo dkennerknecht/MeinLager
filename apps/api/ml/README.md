@@ -88,6 +88,18 @@ Optional strict check (`all predictions must be 22`):
 make ml-count-benchmark DATASET_CSV=apps/api/ml/config/count_dataset.local.csv MODEL=apps/api/ml/models/count-regressor.pkl EXACT=22
 ```
 
+4. Retrain + Gate + Promote active model:
+
+```bash
+make ml-count-retrain DATASET_CSV=apps/api/ml/config/count_dataset.local.csv ACTIVE_MODEL=apps/api/ml/models/count-regressor.user22.pkl GATE_EXACT_MIN=0.95
+```
+
+This creates:
+
+- candidate model artifact
+- benchmark report under `apps/api/ml/reports/`
+- active model update only if `exact_match_rate_test >= GATE_EXACT_MIN`
+
 ## 2) Prepare Dataset
 
 Place images and labels in:

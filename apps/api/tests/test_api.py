@@ -1,5 +1,6 @@
 from io import BytesIO
 from pathlib import Path
+import pickle
 import time
 from datetime import UTC, datetime
 
@@ -58,6 +59,7 @@ def wait_for_restore_completion(admin_client, run_id: str, timeout_seconds: floa
 def _mock_ai_count_provider(monkeypatch, result_count: int = 5, confidence: float = 0.88):
     from app.integrations.openai import OpenAIImageCounter
 
+    monkeypatch.setattr(settings, "ai_count_provider", "openai")
     monkeypatch.setattr(settings, "openai_api_key", "test-openai-key")
 
     def fake_count_image(self, image_bytes: bytes, mime_type: str):
@@ -70,6 +72,28 @@ def _mock_ai_count_provider(monkeypatch, result_count: int = 5, confidence: floa
         }
 
     monkeypatch.setattr(OpenAIImageCounter, "count_image", fake_count_image)
+
+
+def _build_test_count_ml_model(model_path: Path, predicted_count: int = 22):
+    import numpy as np
+
+    image_size = 4
+    feature_len = image_size * image_size + 7
+    artifact = {
+        "model_type": "count_regressor_knn",
+        "image_size": image_size,
+        "k": 1,
+        "x_train": np.zeros((1, feature_len), dtype=np.float32),
+        "y_train": np.array([predicted_count], dtype=np.int32),
+        "dataset_csv": "tests",
+        "sample_count": 1,
+        "unique_counts": [predicted_count],
+        "paths": ["synthetic"],
+        "model_version": "test-model-v1",
+        "trained_at": "2026-04-10T12:00:00Z",
+    }
+    with model_path.open("wb") as file:
+        pickle.dump(artifact, file)
 
 
 def _build_synthetic_count_image_bytes():
@@ -561,6 +585,24 @@ def test_item_ai_count_apply_rejects_wrong_item_run_pair(writer_client, monkeypa
     assert apply_response.json()["error"]["code"] == "AI_COUNT_RUN_ITEM_MISMATCH"
 
 
+def test_item_ai_count_accepts_provider_override(writer_client, monkeypatch, tmp_path):
+    model_path = tmp_path / "count-regressor.user22.pkl"
+    _build_test_count_ml_model(model_path, predicted_count=22)
+    monkeypatch.setattr(settings, "count_ml_model_path", str(model_path))
+    monkeypatch.setattr(settings, "ai_count_provider", "openai")
+
+    item = create_item(writer_client)
+    image_bytes, _ = _build_synthetic_count_image_bytes()
+    run_response = writer_client.post(
+        f"/api/v1/items/{item['id']}/ai-count?provider=count_ml",
+        files=[("file", ("count.jpg", BytesIO(image_bytes), "image/jpeg"))],
+    )
+    assert run_response.status_code == 200, run_response.text
+    payload = run_response.json()
+    assert payload["provider"] == "count_ml"
+    assert payload["result_count"] == 22
+
+
 def test_item_image_order_can_be_reordered(writer_client):
     item = create_item(writer_client)
     upload = writer_client.post(
@@ -800,6 +842,7 @@ def test_non_editor_cannot_count_or_apply_ai_runs(client, monkeypatch):
 def test_ai_count_returns_clear_quota_error_message(writer_client, monkeypatch):
     from app.integrations.openai import OpenAIImageCounter
 
+    monkeypatch.setattr(settings, "ai_count_provider", "openai")
     monkeypatch.setattr(settings, "openai_api_key", "test-openai-key")
 
     def fake_count_image(self, image_bytes: bytes, mime_type: str):
@@ -1564,6 +1607,44 @@ def test_ai_endpoint_with_opencv_provider_without_api_key(writer_client, monkeyp
     payload = response.json()
     assert payload["status"] == "COMPLETED"
     assert payload["result_count"] == expected_count
+
+
+def test_ai_endpoint_with_count_ml_provider_override_returns_metadata(writer_client, monkeypatch, tmp_path):
+    model_path = tmp_path / "count-regressor.user22.pkl"
+    _build_test_count_ml_model(model_path, predicted_count=22)
+
+    monkeypatch.setattr(settings, "ai_count_provider", "openai")
+    monkeypatch.setattr(settings, "count_ml_model_path", str(model_path))
+    monkeypatch.setattr(settings, "openai_api_key", None)
+    image_bytes, _ = _build_synthetic_count_image_bytes()
+
+    response = writer_client.post(
+        "/api/v1/ai/count-from-image?provider=count_ml",
+        files={"file": ("synthetic.png", BytesIO(image_bytes), "image/png")},
+    )
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["status"] == "COMPLETED"
+    assert payload["result_count"] == 22
+    assert payload["provider"] == "count_ml"
+    assert payload["model_version"] == "test-model-v1"
+    assert payload["trained_at"] == "2026-04-10T12:00:00Z"
+    assert isinstance(payload["meta"], dict)
+
+
+def test_ai_endpoint_with_count_ml_provider_missing_model_returns_503(writer_client, monkeypatch):
+    monkeypatch.setattr(settings, "ai_count_provider", "count_ml")
+    monkeypatch.setattr(settings, "count_ml_model_path", "/tmp/not-there-count-model.pkl")
+    image_bytes, _ = _build_synthetic_count_image_bytes()
+
+    response = writer_client.post(
+        "/api/v1/ai/count-from-image",
+        files={"file": ("synthetic.png", BytesIO(image_bytes), "image/png")},
+    )
+    assert response.status_code == 503, response.text
+    payload = response.json()["error"]
+    assert payload["code"] == "AI_FEATURE_UNAVAILABLE"
+    assert "model" in payload["message"].lower()
 
 
 def test_ai_endpoint_rejects_unknown_provider(writer_client, monkeypatch):

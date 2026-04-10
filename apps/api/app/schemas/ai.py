@@ -13,3 +13,7 @@ class AiCountRunResponse(BaseModel):
     status: str
     result_count: int | None = None
     confidence: float | None = None
+    provider: str | None = None
+    model_version: str | None = None
+    trained_at: str | None = None
+    meta: dict | None = None

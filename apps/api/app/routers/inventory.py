@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, Query, UploadFile
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -89,11 +89,13 @@ def finalize_session(session_id: str, db: Session = Depends(get_db), user=Depend
 async def inventory_row_ai_count(
     row_id: str,
     file: UploadFile = File(...),
+    provider: str | None = Query(default=None),
     db: Session = Depends(get_db),
     user=Depends(require_role("EDITOR")),
 ):
-    run = await AiCountService(db).count_from_image(file, actor_user=user, inventory_row_id=row_id)
-    return AiCountRunResponse(id=str(run.id), status=run.status, result_count=run.result_count, confidence=run.confidence)
+    service = AiCountService(db)
+    run = await service.count_from_image(file, actor_user=user, inventory_row_id=row_id, provider_override=provider)
+    return AiCountRunResponse(**service.serialize_run(run))
 
 
 @router.post("/rows/{row_id}/ai-count-runs/{run_id}/apply", response_model=InventorySessionRowResponse)
