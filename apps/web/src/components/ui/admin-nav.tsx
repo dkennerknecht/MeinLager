@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Archive, BookMarked, Layers3, Rows3, Settings2, UserCog, Warehouse } from "lucide-react";
+import { Archive, BookMarked, Layers3, Rows3, Settings2, UserCog, Warehouse, BrainCog } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -10,6 +10,7 @@ const adminNavItems = [
   { href: "/admin", label: "Übersicht", icon: Settings2 },
   { href: "/admin/storage", label: "Lagerstruktur", icon: Warehouse },
   { href: "/admin/backups", label: "Backup & Restore", icon: Archive },
+  { href: "/admin/ai-training", label: "Count-ML Training", icon: BrainCog },
   { href: "/admin/users", label: "Benutzer", icon: UserCog },
   { href: "/admin/technical-fields", label: "Attribut-Sets", icon: Layers3 },
   { href: "/admin/custom-fields", label: "Freie Felder", icon: Rows3 },

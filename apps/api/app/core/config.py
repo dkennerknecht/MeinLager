@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     openai_image_count_model: str = "gpt-4.1"
     ai_count_provider: str = "openai"
     count_ml_model_path: str = "apps/api/ml/models/count-regressor.user22.pkl"
+    count_ml_reports_dir: str = "apps/api/ml/reports"
     admin_email: str | None = None
     admin_password: str | None = None
     web_origin: str = "http://localhost:3000"

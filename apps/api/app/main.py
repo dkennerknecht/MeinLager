@@ -7,7 +7,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.config import settings
 from app.core.logging import configure_logging
-from app.routers import admin_backups, admin_users, ai, auth, custom_fields, health, import_export, inventory, items, meta, reservations, storage, technical_fields, users
+from app.routers import admin_ai_training, admin_backups, admin_users, ai, auth, custom_fields, health, import_export, inventory, items, meta, reservations, storage, technical_fields, users
 
 configure_logging()
 
@@ -92,3 +92,4 @@ app.include_router(ai.router)
 app.include_router(users.router)
 app.include_router(admin_users.router)
 app.include_router(admin_backups.router)
+app.include_router(admin_ai_training.router)

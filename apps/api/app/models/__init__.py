@@ -1,4 +1,5 @@
 from app.models.ai import AiCountRun, AiCountRunStatus
+from app.models.ai_training import AiTrainingRun, AiTrainingRunStatus, AiTrainingSample
 from app.models.audit import AuditLog
 from app.models.backup import BackupOperationLock, BackupSnapshot, BackupSnapshotKind, BackupSnapshotStatus, RestoreRun, RestoreRunStatus
 from app.models.category import Category, ItemType
@@ -45,6 +46,9 @@ from app.models.user_settings import ThemeMode, ThemePlate, UserSettings
 __all__ = [
     "AiCountRun",
     "AiCountRunStatus",
+    "AiTrainingRun",
+    "AiTrainingRunStatus",
+    "AiTrainingSample",
     "Attribute",
     "AttributeDataType",
     "AttributeSet",

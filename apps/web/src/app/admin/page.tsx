@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Archive, BookMarked, ChevronRight, Layers3, Rows3, Settings2, UserCog, Warehouse } from "lucide-react";
+import { Archive, BookMarked, BrainCog, ChevronRight, Layers3, Rows3, Settings2, UserCog, Warehouse } from "lucide-react";
 
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
@@ -30,6 +30,12 @@ const adminViews = [
     icon: Archive
   },
   {
+    href: "/admin/ai-training",
+    title: "Count-ML Training",
+    description: "Bilddatensatz erfassen, Training starten und Quality-Gates inklusive Verlauf überwachen.",
+    icon: BrainCog
+  },
+  {
     href: "/admin/custom-fields",
     title: "Freie Felder",
     description: "Zusatzfelder für Reservierungen und Inventurzeilen definieren.",
@@ -49,8 +55,8 @@ export default function AdminOverviewPage() {
       <PageHeader
         title="Admin"
         subtitle="Konfiguration"
-        description="Zentrale Ansichten für Benutzer, Backup/Restore, Attribut-Sets, Lagerstruktur, freie Felder und Kataloge."
-        meta={["6 Bereiche"]}
+        description="Zentrale Ansichten für Benutzer, Backup/Restore, Count-ML-Training, Attribut-Sets, Lagerstruktur, freie Felder und Kataloge."
+        meta={["7 Bereiche"]}
       />
       <div className="grid gap-4 xl:grid-cols-6">
         {adminViews.map(({ href, title, description, icon: Icon }) => (

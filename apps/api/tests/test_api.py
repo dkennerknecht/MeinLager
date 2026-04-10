@@ -1655,3 +1655,56 @@ def test_ai_endpoint_rejects_unknown_provider(writer_client, monkeypatch):
     )
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "AI_FEATURE_UNAVAILABLE"
+
+
+def test_admin_ai_training_upload_and_run(admin_client, monkeypatch, tmp_path):
+    model_path = tmp_path / "count-regressor.user22.pkl"
+    reports_dir = tmp_path / "reports"
+    monkeypatch.setattr(settings, "count_ml_model_path", str(model_path))
+    monkeypatch.setattr(settings, "count_ml_reports_dir", str(reports_dir))
+
+    image_bytes, _ = _build_synthetic_count_image_bytes()
+    for index in range(6):
+        response = admin_client.post(
+            "/api/v1/admin/ai-training/samples",
+            data={"count": "22"},
+            files=[("files", (f"sample-{index}.png", BytesIO(image_bytes), "image/png"))],
+        )
+        assert response.status_code == 200, response.text
+        assert len(response.json()["samples"]) == 1
+
+    list_samples = admin_client.get("/api/v1/admin/ai-training/samples")
+    assert list_samples.status_code == 200, list_samples.text
+    assert len(list_samples.json()) >= 6
+
+    run_response = admin_client.post(
+        "/api/v1/admin/ai-training/runs",
+        json={"gate_exact_min": 0.0, "image_sizes": [64], "k_values": [1]},
+    )
+    assert run_response.status_code == 200, run_response.text
+    run = run_response.json()["run"]
+    assert run["status"] == "SUCCESS"
+    assert run["promoted"] is True
+    assert run["gate_passed"] is True
+    assert run["summary_json"]["stage"] == "COMPLETED"
+    assert Path(run["active_model_path"]).exists()
+    assert Path(run["report_path"]).exists()
+
+    runs_response = admin_client.get("/api/v1/admin/ai-training/runs")
+    assert runs_response.status_code == 200
+    assert len(runs_response.json()) >= 1
+
+
+def test_non_admin_cannot_access_ai_training_endpoints(client):
+    assert client.post("/api/v1/auth/login", json={"email": "viewer@example.com", "password": "secret"}).status_code == 200
+    image_bytes, _ = _build_synthetic_count_image_bytes()
+
+    upload = client.post(
+        "/api/v1/admin/ai-training/samples",
+        data={"count": "11"},
+        files=[("files", ("sample.png", BytesIO(image_bytes), "image/png"))],
+    )
+    assert upload.status_code == 403
+    assert client.get("/api/v1/admin/ai-training/samples").status_code == 403
+    assert client.get("/api/v1/admin/ai-training/runs").status_code == 403
+    assert client.post("/api/v1/admin/ai-training/runs", json={"gate_exact_min": 0.95}).status_code == 403
