@@ -39,6 +39,19 @@ ml-install:
 ml-annotate:
 	$(PYTHON_API) apps/api/ml/scripts/annotate_yolo.py --dataset-root apps/api/ml/datasets/meinlager-items --split train
 
+ml-count-csv:
+	@if [ -z "$(IMAGE_DIR)" ]; then echo "Usage: make ml-count-csv IMAGE_DIR=/abs/path COUNT=22 [GLOB='IMG_*.jpg'] [OUT=apps/api/ml/config/count_dataset.local.csv]"; exit 1; fi
+	@if [ -z "$(COUNT)" ]; then echo "Usage: make ml-count-csv IMAGE_DIR=/abs/path COUNT=22 [GLOB='IMG_*.jpg'] [OUT=apps/api/ml/config/count_dataset.local.csv]"; exit 1; fi
+	$(PYTHON_API) apps/api/ml/scripts/build_constant_count_csv.py --image-dir $(IMAGE_DIR) --count $(COUNT) --glob "$(or $(GLOB),*)" --output "$(or $(OUT),apps/api/ml/config/count_dataset.local.csv)"
+
+ml-count-train:
+	@if [ -z "$(DATASET_CSV)" ]; then echo "Usage: make ml-count-train DATASET_CSV=apps/api/ml/config/count_dataset.local.csv [MODEL_OUT=apps/api/ml/models/count-regressor.pkl]"; exit 1; fi
+	$(PYTHON_API) apps/api/ml/scripts/train_count_regressor.py --dataset-csv $(DATASET_CSV) --model-out "$(or $(MODEL_OUT),apps/api/ml/models/count-regressor.pkl)"
+
+ml-count-benchmark:
+	@if [ -z "$(DATASET_CSV)" ]; then echo "Usage: make ml-count-benchmark DATASET_CSV=... [MODEL=... ] [EXACT=22]"; exit 1; fi
+	$(PYTHON_API) apps/api/ml/scripts/benchmark_count_models.py --dataset-csv $(DATASET_CSV) $(if $(MODEL),--model $(MODEL),) $(if $(EXACT),--require-exact-count $(EXACT),)
+
 ml-train:
 	$(PYTHON_API) apps/api/ml/scripts/train_yolo.py --data apps/api/ml/config/dataset.example.yaml
 

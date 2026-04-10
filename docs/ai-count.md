@@ -22,3 +22,9 @@ Damit kann ein eigenes YOLO-Modell trainiert, auf Count-Metriken bewertet und al
 Fuer die Label-Erstellung gibt es ein lokales GUI-Tool:
 
 - `make ml-annotate`
+
+Fuer Count-ML ohne Bounding-Boxes (`image,count`) gibt es:
+
+- `make ml-count-csv ...`
+- `make ml-count-train ...`
+- `make ml-count-benchmark ...`

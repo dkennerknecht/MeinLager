@@ -1,0 +1,4 @@
+image_path,count,split
+../datasets/meinlager-items/images/train/example_001.jpg,22,train
+../datasets/meinlager-items/images/train/example_002.jpg,22,train
+../datasets/meinlager-items/images/val/example_101.jpg,22,val

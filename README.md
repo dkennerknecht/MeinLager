@@ -76,3 +76,9 @@ Schnellstart:
 4. `make ml-train`
 5. `make ml-eval WEIGHTS=apps/api/ml/runs/item-counter/weights/best.pt`
 6. `make ml-export WEIGHTS=apps/api/ml/runs/item-counter/weights/best.pt`
+
+Count-ML ohne Bounding-Boxes:
+
+1. `make ml-count-csv IMAGE_DIR=/abs/path COUNT=22 GLOB="IMG_84*.HEIC.jpg" OUT=apps/api/ml/config/count_dataset.local.csv`
+2. `make ml-count-train DATASET_CSV=apps/api/ml/config/count_dataset.local.csv MODEL_OUT=apps/api/ml/models/count-regressor.pkl`
+3. `make ml-count-benchmark DATASET_CSV=apps/api/ml/config/count_dataset.local.csv MODEL=apps/api/ml/models/count-regressor.pkl`

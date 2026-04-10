@@ -15,6 +15,7 @@ This folder contains a complete local training pipeline for object counting with
 apps/api/ml/
   config/
     dataset.example.yaml
+    count_dataset.example.csv
   datasets/
     meinlager-items/
       images/{train,val,test}/
@@ -23,6 +24,9 @@ apps/api/ml/
   runs/
   scripts/
     annotate_yolo.py
+    build_constant_count_csv.py
+    train_count_regressor.py
+    benchmark_count_models.py
     train_yolo.py
     evaluate_count.py
     export_onnx.py
@@ -42,6 +46,46 @@ Or manually:
 
 ```bash
 .venv-api/bin/python -m pip install -r apps/api/ml/requirements.txt
+```
+
+## Count-ML (no boxes)
+
+If you only have `image + count`, use the count-regressor flow:
+
+1. Build CSV from a folder (same count for all images):
+
+```bash
+make ml-count-csv IMAGE_DIR=/absolute/path/to/images COUNT=22 GLOB="IMG_84*.HEIC.jpg" OUT=apps/api/ml/config/count_dataset.local.csv
+```
+
+For exact numeric ranges:
+
+```bash
+.venv-api/bin/python apps/api/ml/scripts/build_constant_count_csv.py \
+  --image-dir /absolute/path/to/images \
+  --count 22 \
+  --id-start 8464 \
+  --id-end 8483 \
+  --name-template "IMG_{id}.HEIC.jpg" \
+  --output apps/api/ml/config/count_dataset.local.csv
+```
+
+2. Train count model:
+
+```bash
+make ml-count-train DATASET_CSV=apps/api/ml/config/count_dataset.local.csv MODEL_OUT=apps/api/ml/models/count-regressor.pkl
+```
+
+3. Compare OpenCV vs Count-ML:
+
+```bash
+make ml-count-benchmark DATASET_CSV=apps/api/ml/config/count_dataset.local.csv MODEL=apps/api/ml/models/count-regressor.pkl
+```
+
+Optional strict check (`all predictions must be 22`):
+
+```bash
+make ml-count-benchmark DATASET_CSV=apps/api/ml/config/count_dataset.local.csv MODEL=apps/api/ml/models/count-regressor.pkl EXACT=22
 ```
 
 ## 2) Prepare Dataset
