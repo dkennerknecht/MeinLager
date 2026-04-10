@@ -19,10 +19,10 @@ type NotFoundCopy = {
 function NotFoundCaricature({ kind }: { kind: MissingResourceKind }) {
   if (kind === "route") {
     return (
-      <div className="overflow-hidden rounded-xl border border-border/70 bg-surface">
+      <div className="overflow-hidden">
         <Image
           alt="404 taking a coffee break"
-          className="h-44 w-full object-contain"
+          className="h-auto w-full object-contain"
           height={1024}
           priority
           src="/images/not-found/route-not-found.png"
@@ -34,10 +34,10 @@ function NotFoundCaricature({ kind }: { kind: MissingResourceKind }) {
 
   if (kind === "item") {
     return (
-      <div className="overflow-hidden rounded-xl border border-border/70 bg-surface">
+      <div className="overflow-hidden">
         <Image
           alt="Confused warehouse worker looking for a missing item"
-          className="h-44 w-full object-contain"
+          className="h-auto w-full object-contain"
           height={1024}
           priority
           src="/images/not-found/item-not-found.png"
@@ -196,9 +196,7 @@ export function NotFoundPanel({ kind = "route", missingId }: { kind?: MissingRes
         <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-accent/45 bg-accent-soft/35 text-accent">
           <Ghost className="h-5 w-5" />
         </div>
-        <div className="rounded-2xl border border-border/75 bg-surface/80 px-3 py-2">
-          <NotFoundCaricature kind={kind} />
-        </div>
+        <NotFoundCaricature kind={kind} />
         <p className="text-xs font-semibold uppercase tracking-[0.22em] text-accent">{copy.eyebrow}</p>
         <div className="space-y-2">
           <h1 className="text-2xl font-semibold text-ink">{content.title}</h1>
