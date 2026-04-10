@@ -35,6 +35,7 @@ Wichtige Variablen:
 - `BACKUP_DIR`
 - `BACKUP_RETENTION_DAYS`
 - `MAX_UPLOAD_SIZE_MB`
+- `AI_COUNT_PROVIDER` (`openai` oder `opencv`)
 - `OPENAI_API_KEY`
 - `ADMIN_EMAIL`
 - `ADMIN_PASSWORD`
@@ -59,6 +60,7 @@ Wenn `ADMIN_EMAIL` und `ADMIN_PASSWORD` gesetzt sind, legt der Seed einen Admin-
 - Bestaende werden nie direkt ueberschrieben.
 - `current_stock` wird aus `stock_movements` aggregiert.
 - AI Count liefert nur Vorschlaege und bucht nie automatisch.
+- OpenCV-Count ist ohne API-Key moeglich: `AI_COUNT_PROVIDER=opencv`.
 
 ## Lokales ML-Training fuer Count
 

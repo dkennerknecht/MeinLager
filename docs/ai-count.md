@@ -6,7 +6,9 @@ AI Count ist eine Vorschlagsfunktion.
 - nutzbar auf Item-Detail und Inventory Row
 - Bildtypen: JPEG, PNG, WEBP
 - Groesse serverseitig begrenzt
-- bei fehlendem `OPENAI_API_KEY` klarer Feature-Fehler
+- Provider per ENV:
+  - `AI_COUNT_PROVIDER=openai` (benoetigt `OPENAI_API_KEY`)
+  - `AI_COUNT_PROVIDER=opencv` (lokal, ohne API-Key)
 
 Der gespeicherte Run dokumentiert Quelle, Status, Ergebnis, Confidence und rohe Providerdaten.
 

@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     oidc_client_secret: str | None = None
     openai_api_key: str | None = None
     openai_image_count_model: str = "gpt-4.1"
+    ai_count_provider: str = "openai"
     admin_email: str | None = None
     admin_password: str | None = None
     web_origin: str = "http://localhost:3000"

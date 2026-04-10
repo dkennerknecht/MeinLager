@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import api_error
+from app.integrations.opencv_counter import OpenCVImageCounter
 from app.integrations.openai import OpenAIImageCounter
 from app.models.ai import AiCountRun, AiCountRunStatus
 from app.models.inventory import InventoryRowStatus, InventorySessionStatus
@@ -19,7 +20,7 @@ from app.services.stock_service import StockService
 class AiCountService:
     def __init__(self, db: Session) -> None:
         self.db = db
-        self.provider = OpenAIImageCounter()
+        self.provider = self._build_provider()
         self.item_service = ItemService(db)
         self.stock_service = StockService(db)
         self.inventory_repo = InventoryRepository(db)
@@ -31,8 +32,6 @@ class AiCountService:
             raise api_error(400, "AI_VALIDATION_FAILED", "Unsupported image MIME type.")
         if len(content) > settings.max_upload_size_mb * 1024 * 1024:
             raise api_error(413, "FILE_TOO_LARGE", "Uploaded file exceeds configured size limit.")
-        if not settings.openai_api_key:
-            raise api_error(503, "AI_FEATURE_UNAVAILABLE", "AI count is unavailable because OPENAI_API_KEY is missing.")
         storage = FileService(db=self.db).storage
         _, relative_path = storage.save_bytes("ai", upload.filename or "count.bin", content)
         run = AiCountRun(
@@ -191,6 +190,10 @@ class AiCountService:
 
     def _raise_provider_error(self, exc: Exception) -> None:
         message = str(exc).lower()
+        if "openai_api_key missing" in message:
+            raise api_error(503, "AI_FEATURE_UNAVAILABLE", "AI count is unavailable because OPENAI_API_KEY is missing.")
+        if "unable to decode image" in message:
+            raise api_error(400, "AI_VALIDATION_FAILED", "Image cannot be decoded.")
         if "insufficient_quota" in message:
             raise api_error(
                 402,
@@ -201,3 +204,15 @@ class AiCountService:
                 ),
             )
         raise api_error(502, "AI_PROVIDER_ERROR", "KI-Zählung fehlgeschlagen. Bitte später erneut versuchen.")
+
+    def _build_provider(self):
+        provider_name = settings.ai_count_provider.strip().lower()
+        if provider_name == "openai":
+            return OpenAIImageCounter()
+        if provider_name == "opencv":
+            return OpenCVImageCounter()
+        raise api_error(
+            503,
+            "AI_FEATURE_UNAVAILABLE",
+            f"AI count provider '{settings.ai_count_provider}' is not supported.",
+        )

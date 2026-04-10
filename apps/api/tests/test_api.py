@@ -71,6 +71,20 @@ def _mock_ai_count_provider(monkeypatch, result_count: int = 5, confidence: floa
 
     monkeypatch.setattr(OpenAIImageCounter, "count_image", fake_count_image)
 
+
+def _build_synthetic_count_image_bytes():
+    import cv2
+    import numpy as np
+
+    image = np.full((420, 420, 3), 255, dtype=np.uint8)
+    centers = [(70, 70), (160, 70), (250, 70), (340, 70), (115, 170), (205, 170), (295, 170)]
+    for center in centers:
+        cv2.circle(image, center, 22, (40, 40, 40), thickness=-1)
+    encoded, payload = cv2.imencode(".png", image)
+    assert encoded
+    return payload.tobytes(), len(centers)
+
+
 def test_login_success(client):
     response = client.post("/api/v1/auth/login", json={"email": "admin@example.com", "password": "secret"})
     assert response.status_code == 200
@@ -1527,9 +1541,36 @@ def test_delete_shelf_moves_assigned_items_to_incoming(admin_client):
     assert payload["storage"]["bin"] is None
 
 
-def test_ai_endpoint_without_api_key(writer_client):
+def test_ai_endpoint_without_api_key(writer_client, monkeypatch):
+    monkeypatch.setattr(settings, "ai_count_provider", "openai")
+    monkeypatch.setattr(settings, "openai_api_key", None)
     response = writer_client.post(
         "/api/v1/ai/count-from-image",
         files={"file": ("test.png", BytesIO(b"abc"), "image/png")},
     )
     assert response.status_code == 503
+
+
+def test_ai_endpoint_with_opencv_provider_without_api_key(writer_client, monkeypatch):
+    monkeypatch.setattr(settings, "ai_count_provider", "opencv")
+    monkeypatch.setattr(settings, "openai_api_key", None)
+    image_bytes, expected_count = _build_synthetic_count_image_bytes()
+
+    response = writer_client.post(
+        "/api/v1/ai/count-from-image",
+        files={"file": ("synthetic.png", BytesIO(image_bytes), "image/png")},
+    )
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["status"] == "COMPLETED"
+    assert payload["result_count"] == expected_count
+
+
+def test_ai_endpoint_rejects_unknown_provider(writer_client, monkeypatch):
+    monkeypatch.setattr(settings, "ai_count_provider", "unknown-provider")
+    response = writer_client.post(
+        "/api/v1/ai/count-from-image",
+        files={"file": ("test.png", BytesIO(b"abc"), "image/png")},
+    )
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "AI_FEATURE_UNAVAILABLE"
