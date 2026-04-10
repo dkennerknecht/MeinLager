@@ -80,3 +80,38 @@ test("Theme provider applies fetched settings and updates root theme attributes"
     expect(document.documentElement.dataset.themePlate).toBe("red");
   });
 });
+
+test("Theme provider supports legacy media query listeners", async () => {
+  const addListener = vi.fn();
+  const removeListener = vi.fn();
+  Object.defineProperty(window, "matchMedia", {
+    writable: true,
+    value: () => ({
+      matches: false,
+      media: "(prefers-color-scheme: dark)",
+      onchange: null,
+      addListener,
+      removeListener,
+      dispatchEvent: () => false
+    })
+  });
+
+  mockUseUserSettings.mockReturnValue({
+    data: { theme_mode: "SYSTEM", theme_plate: "BLUE" }
+  });
+
+  const { unmount } = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ThemeProvider>
+        <ThemeConsumer />
+      </ThemeProvider>
+    </QueryClientProvider>
+  );
+
+  await waitFor(() => {
+    expect(addListener).toHaveBeenCalled();
+  });
+
+  unmount();
+  expect(removeListener).toHaveBeenCalled();
+});
