@@ -1,3 +1,5 @@
+PYTHON_API := $(if $(wildcard .venv-api/bin/python),.venv-api/bin/python,python3)
+
 up:
 	docker compose up -d
 
@@ -30,3 +32,22 @@ test-web:
 
 lint:
 	docker compose run --rm api python -m compileall app && docker compose run --rm web npm run lint
+
+ml-install:
+	$(PYTHON_API) -m pip install -r apps/api/ml/requirements.txt
+
+ml-train:
+	$(PYTHON_API) apps/api/ml/scripts/train_yolo.py --data apps/api/ml/config/dataset.example.yaml
+
+ml-eval:
+	@if [ -z "$(WEIGHTS)" ]; then echo "Usage: make ml-eval WEIGHTS=apps/api/ml/runs/item-counter/weights/best.pt"; exit 1; fi
+	$(PYTHON_API) apps/api/ml/scripts/evaluate_count.py --weights $(WEIGHTS) --data apps/api/ml/config/dataset.example.yaml --split test
+
+ml-export:
+	@if [ -z "$(WEIGHTS)" ]; then echo "Usage: make ml-export WEIGHTS=apps/api/ml/runs/item-counter/weights/best.pt"; exit 1; fi
+	$(PYTHON_API) apps/api/ml/scripts/export_onnx.py --weights $(WEIGHTS)
+
+ml-predict:
+	@if [ -z "$(WEIGHTS)" ]; then echo "Usage: make ml-predict WEIGHTS=... IMAGE=/abs/path/image.png"; exit 1; fi
+	@if [ -z "$(IMAGE)" ]; then echo "Usage: make ml-predict WEIGHTS=... IMAGE=/abs/path/image.png"; exit 1; fi
+	$(PYTHON_API) apps/api/ml/scripts/predict_count.py --weights $(WEIGHTS) --image $(IMAGE)

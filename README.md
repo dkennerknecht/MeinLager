@@ -59,3 +59,17 @@ Wenn `ADMIN_EMAIL` und `ADMIN_PASSWORD` gesetzt sind, legt der Seed einen Admin-
 - Bestaende werden nie direkt ueberschrieben.
 - `current_stock` wird aus `stock_movements` aggregiert.
 - AI Count liefert nur Vorschlaege und bucht nie automatisch.
+
+## Lokales ML-Training fuer Count
+
+Ein lokales Trainings-Setup (YOLO) liegt unter:
+
+- [apps/api/ml/README.md](/Users/dkennerknecht/MeinLager/apps/api/ml/README.md)
+
+Schnellstart:
+
+1. `make ml-install`
+2. Trainingsdaten in `apps/api/ml/datasets/meinlager-items/...` ablegen
+3. `make ml-train`
+4. `make ml-eval WEIGHTS=apps/api/ml/runs/item-counter/weights/best.pt`
+5. `make ml-export WEIGHTS=apps/api/ml/runs/item-counter/weights/best.pt`

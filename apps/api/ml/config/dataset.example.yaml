@@ -1,0 +1,6 @@
+path: apps/api/ml/datasets/meinlager-items
+train: images/train
+val: images/val
+test: images/test
+names:
+  0: item

@@ -1,0 +1,121 @@
+# Local ML Training Setup (Item Count)
+
+This folder contains a complete local training pipeline for object counting with YOLO.
+
+## Goal
+
+- Train a local detector model for your inventory objects.
+- Predict object count from one image.
+- Evaluate count quality (MAE, exact match rate, mean bias).
+- Export ONNX for later backend inference integration.
+
+## Folder Structure
+
+```text
+apps/api/ml/
+  config/
+    dataset.example.yaml
+  datasets/
+    meinlager-items/
+      images/{train,val,test}/
+      labels/{train,val,test}/
+  models/
+  runs/
+  scripts/
+    train_yolo.py
+    evaluate_count.py
+    export_onnx.py
+    predict_count.py
+  requirements.txt
+```
+
+## 1) Install ML Dependencies
+
+From repository root:
+
+```bash
+make ml-install
+```
+
+Or manually:
+
+```bash
+.venv-api/bin/python -m pip install -r apps/api/ml/requirements.txt
+```
+
+## 2) Prepare Dataset
+
+Place images and labels in:
+
+- `apps/api/ml/datasets/meinlager-items/images/train`
+- `apps/api/ml/datasets/meinlager-items/images/val`
+- `apps/api/ml/datasets/meinlager-items/images/test`
+- `apps/api/ml/datasets/meinlager-items/labels/train`
+- `apps/api/ml/datasets/meinlager-items/labels/val`
+- `apps/api/ml/datasets/meinlager-items/labels/test`
+
+Label format is standard YOLO txt:
+
+```text
+<class_id> <x_center> <y_center> <width> <height>
+```
+
+For this use case start with one class:
+
+- `0 = item`
+
+## 3) Train
+
+```bash
+make ml-train
+```
+
+Manual example:
+
+```bash
+.venv-api/bin/python apps/api/ml/scripts/train_yolo.py \
+  --data apps/api/ml/config/dataset.example.yaml \
+  --model yolov8n.pt \
+  --epochs 150 \
+  --imgsz 1024 \
+  --batch 16 \
+  --device cpu
+```
+
+## 4) Evaluate Count Quality
+
+```bash
+make ml-eval WEIGHTS=apps/api/ml/runs/item-counter/weights/best.pt
+```
+
+This prints:
+
+- MAE (mean absolute error)
+- Exact match rate (count exactly correct)
+- Mean bias (systematic over/under-counting)
+
+Optional JSON report:
+
+```bash
+.venv-api/bin/python apps/api/ml/scripts/evaluate_count.py \
+  --weights apps/api/ml/runs/item-counter/weights/best.pt \
+  --report-json apps/api/ml/runs/item-counter/count-report.json
+```
+
+## 5) Predict Single Image Count
+
+```bash
+make ml-predict WEIGHTS=apps/api/ml/runs/item-counter/weights/best.pt IMAGE=/absolute/path/to/image.png
+```
+
+## 6) Export ONNX
+
+```bash
+make ml-export WEIGHTS=apps/api/ml/runs/item-counter/weights/best.pt
+```
+
+## Notes
+
+- Keep train/val/test split stable for comparability.
+- For robust counting, include overlap, shadow, and angle variation.
+- Track failed examples and add them back into the next training cycle.
