@@ -24,7 +24,7 @@ class OpenAIImageCounter:
                     "role": "system",
                     "content": (
                         "You count visible physical inventory items in one image. "
-                        "Return strict JSON only."
+                        "Work carefully and return strict JSON only."
                     ),
                 },
                 {
@@ -34,6 +34,9 @@ class OpenAIImageCounter:
                             "type": "text",
                             "text": (
                                 "Count all visible units of the same article in this photo. "
+                                "Count touching or overlapping parts as separate units if they are separate objects. "
+                                "Count partially visible objects once. "
+                                "Do a two-pass check before finalizing the number. "
                                 "Return JSON with keys: result_count (integer >= 0), "
                                 "confidence (number 0..1 or null), notes (string or null), "
                                 "hints (array of short strings)."
