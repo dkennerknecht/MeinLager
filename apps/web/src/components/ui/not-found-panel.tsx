@@ -17,6 +17,21 @@ type NotFoundCopy = {
 };
 
 function NotFoundCaricature({ kind }: { kind: MissingResourceKind }) {
+  if (kind === "route") {
+    return (
+      <div className="overflow-hidden rounded-xl border border-border/70 bg-surface">
+        <Image
+          alt="404 taking a coffee break"
+          className="h-44 w-full object-contain"
+          height={1024}
+          priority
+          src="/images/not-found/route-not-found.png"
+          width={1536}
+        />
+      </div>
+    );
+  }
+
   if (kind === "item") {
     return (
       <div className="overflow-hidden rounded-xl border border-border/70 bg-surface">
