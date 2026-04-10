@@ -783,6 +783,27 @@ def test_non_editor_cannot_count_or_apply_ai_runs(client, monkeypatch):
     assert apply_response.status_code == 403
 
 
+def test_ai_count_returns_clear_quota_error_message(writer_client, monkeypatch):
+    from app.integrations.openai import OpenAIImageCounter
+
+    monkeypatch.setattr(settings, "openai_api_key", "test-openai-key")
+
+    def fake_count_image(self, image_bytes: bytes, mime_type: str):
+        raise RuntimeError("insufficient_quota")
+
+    monkeypatch.setattr(OpenAIImageCounter, "count_image", fake_count_image)
+    item = create_item(writer_client)
+
+    response = writer_client.post(
+        f"/api/v1/items/{item['id']}/ai-count",
+        files=[("file", ("count.jpg", BytesIO(b"fake-image"), "image/jpeg"))],
+    )
+    assert response.status_code == 402, response.text
+    payload = response.json()["error"]
+    assert payload["code"] == "AI_QUOTA_EXCEEDED"
+    assert "Kontingent" in payload["message"]
+
+
 def test_attribute_resolution_and_missing_required_warning(writer_client):
     item = create_item(writer_client)
     detail = writer_client.get(f"/api/v1/items/{item['id']}").json()

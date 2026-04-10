@@ -55,6 +55,9 @@ class AiCountService:
         except Exception as exc:  # pragma: no cover
             run.status = AiCountRunStatus.FAILED
             run.notes = str(exc)
+            self.db.commit()
+            self.db.refresh(run)
+            self._raise_provider_error(exc)
         self.db.commit()
         self.db.refresh(run)
         return run
@@ -185,3 +188,16 @@ class AiCountService:
             raise api_error(409, "AI_COUNT_RUN_NOT_COMPLETED", "AI count run is not completed.")
         if run.result_count is None:
             raise api_error(409, "AI_COUNT_RESULT_MISSING", "AI count run has no result count.")
+
+    def _raise_provider_error(self, exc: Exception) -> None:
+        message = str(exc).lower()
+        if "insufficient_quota" in message:
+            raise api_error(
+                402,
+                "AI_QUOTA_EXCEEDED",
+                (
+                    "OpenAI-Kontingent ist aufgebraucht. Bitte Credits/Billing im OpenAI-Account aktivieren "
+                    "oder das Projekt-Limit erhöhen und danach erneut versuchen."
+                ),
+            )
+        raise api_error(502, "AI_PROVIDER_ERROR", "KI-Zählung fehlgeschlagen. Bitte später erneut versuchen.")
