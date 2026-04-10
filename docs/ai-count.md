@@ -17,3 +17,6 @@ Fuer lokalen Betrieb ohne externen Provider gibt es ein Trainings-Setup unter:
 - [apps/api/ml/README.md](/Users/dkennerknecht/MeinLager/apps/api/ml/README.md)
 
 Damit kann ein eigenes YOLO-Modell trainiert, auf Count-Metriken bewertet und als ONNX exportiert werden.
+Fuer die Label-Erstellung gibt es ein lokales GUI-Tool:
+
+- `make ml-annotate`

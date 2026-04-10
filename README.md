@@ -69,7 +69,8 @@ Ein lokales Trainings-Setup (YOLO) liegt unter:
 Schnellstart:
 
 1. `make ml-install`
-2. Trainingsdaten in `apps/api/ml/datasets/meinlager-items/...` ablegen
-3. `make ml-train`
-4. `make ml-eval WEIGHTS=apps/api/ml/runs/item-counter/weights/best.pt`
-5. `make ml-export WEIGHTS=apps/api/ml/runs/item-counter/weights/best.pt`
+2. Bilder in `apps/api/ml/datasets/meinlager-items/images/...` ablegen
+3. `make ml-annotate`
+4. `make ml-train`
+5. `make ml-eval WEIGHTS=apps/api/ml/runs/item-counter/weights/best.pt`
+6. `make ml-export WEIGHTS=apps/api/ml/runs/item-counter/weights/best.pt`

@@ -22,6 +22,7 @@ apps/api/ml/
   models/
   runs/
   scripts/
+    annotate_yolo.py
     train_yolo.py
     evaluate_count.py
     export_onnx.py
@@ -64,7 +65,26 @@ For this use case start with one class:
 
 - `0 = item`
 
-## 3) Train
+## 3) Create YOLO Labels (GUI)
+
+If you do not have labels yet, use the annotator:
+
+```bash
+make ml-annotate
+```
+
+Controls:
+
+- Left mouse drag: draw bounding box
+- Right mouse or `u`: undo last box
+- `d`: clear all boxes
+- `n` or Enter: save and next image
+- `p`: save and previous image
+- `q` or Esc: save and quit
+
+All saved labels are YOLO `.txt` files in `labels/<split>/...`.
+
+## 4) Train
 
 ```bash
 make ml-train
@@ -82,7 +102,7 @@ Manual example:
   --device cpu
 ```
 
-## 4) Evaluate Count Quality
+## 5) Evaluate Count Quality
 
 ```bash
 make ml-eval WEIGHTS=apps/api/ml/runs/item-counter/weights/best.pt
@@ -102,13 +122,13 @@ Optional JSON report:
   --report-json apps/api/ml/runs/item-counter/count-report.json
 ```
 
-## 5) Predict Single Image Count
+## 6) Predict Single Image Count
 
 ```bash
 make ml-predict WEIGHTS=apps/api/ml/runs/item-counter/weights/best.pt IMAGE=/absolute/path/to/image.png
 ```
 
-## 6) Export ONNX
+## 7) Export ONNX
 
 ```bash
 make ml-export WEIGHTS=apps/api/ml/runs/item-counter/weights/best.pt

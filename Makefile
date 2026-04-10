@@ -36,6 +36,9 @@ lint:
 ml-install:
 	$(PYTHON_API) -m pip install -r apps/api/ml/requirements.txt
 
+ml-annotate:
+	$(PYTHON_API) apps/api/ml/scripts/annotate_yolo.py --dataset-root apps/api/ml/datasets/meinlager-items --split train
+
 ml-train:
 	$(PYTHON_API) apps/api/ml/scripts/train_yolo.py --data apps/api/ml/config/dataset.example.yaml
 
