@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from fastapi import UploadFile
 from sqlalchemy.orm import Session
 
@@ -5,14 +7,23 @@ from app.core.config import settings
 from app.core.errors import api_error
 from app.integrations.openai import OpenAIImageCounter
 from app.models.ai import AiCountRun, AiCountRunStatus
+from app.models.inventory import InventoryRowStatus, InventorySessionStatus
 from app.models.user import User
+from app.repositories.inventory_repository import InventoryRepository
+from app.services.audit_service import AuditService
 from app.services.file_service import ALLOWED_IMAGE_TYPES, FileService
+from app.services.item_service import ItemService
+from app.services.stock_service import StockService
 
 
 class AiCountService:
     def __init__(self, db: Session) -> None:
         self.db = db
         self.provider = OpenAIImageCounter()
+        self.item_service = ItemService(db)
+        self.stock_service = StockService(db)
+        self.inventory_repo = InventoryRepository(db)
+        self.audit_service = AuditService(db)
 
     async def count_from_image(self, upload: UploadFile, actor_user: User | None = None, item_id: str | None = None, inventory_row_id: str | None = None) -> AiCountRun:
         content = await upload.read()
@@ -47,3 +58,130 @@ class AiCountService:
         self.db.commit()
         self.db.refresh(run)
         return run
+
+    def apply_item_count_run(self, item_id: str, run_id: str, actor_user: User) -> dict:
+        item = self.item_service.get_item(item_id)
+        run = self._get_run(run_id)
+        if str(run.item_id) != item_id:
+            raise api_error(400, "AI_COUNT_RUN_ITEM_MISMATCH", "AI count run does not belong to this item.")
+        self._assert_run_ready_for_apply(run)
+
+        target_stock = Decimal(str(run.result_count))
+        previous_stock = self.stock_service.get_current_stock(item_id)
+        delta = target_stock - previous_stock
+        movement = None
+
+        if delta != 0:
+            movement = self.stock_service.create_movement(
+                item_id=item_id,
+                quantity=float(delta),
+                movement_type="CORRECTION",
+                reason="AI_COUNT_APPLY",
+                note=f"KI-Zählung übernommen (Run {run_id})",
+                actor_user=actor_user,
+                commit=False,
+            )
+            self.db.flush()
+
+        self.audit_service.log_event(
+            entity_type="item",
+            entity_id=item_id,
+            action="AI_COUNT_APPLIED",
+            actor_user_id=actor_user.id,
+            title="KI-Zählung übernommen",
+            description=f"Soll-Bestand auf {float(target_stock):g} {item.unit} gesetzt.",
+            changes=[
+                {
+                    "field": "current_stock",
+                    "label": "Bestand",
+                    "before": f"{float(previous_stock):g}",
+                    "after": f"{float(target_stock):g}",
+                }
+            ],
+            meta={
+                "run_id": run_id,
+                "target_stock": float(target_stock),
+                "previous_stock": float(previous_stock),
+                "delta": float(delta),
+                "movement_id": str(movement.id) if movement else None,
+            },
+        )
+
+        self.db.commit()
+        return {
+            "run_id": run_id,
+            "item_id": item_id,
+            "target_stock": float(target_stock),
+            "previous_stock": float(previous_stock),
+            "delta": float(delta),
+            "applied": bool(delta != 0),
+            "movement_id": str(movement.id) if movement else None,
+            "movement_type": "CORRECTION" if movement else None,
+            "reason": "AI_COUNT_APPLY" if movement else None,
+            "message": "No stock change needed." if delta == 0 else "Stock corrected from AI count.",
+        }
+
+    def apply_inventory_row_count_run(self, row_id: str, run_id: str, actor_user: User):
+        row = self.inventory_repo.get_row(row_id)
+        if not row:
+            raise api_error(404, "INVENTORY_ROW_NOT_FOUND", "Inventory row not found.")
+        if row.session.status == InventorySessionStatus.FINALIZED:
+            raise api_error(409, "INVENTORY_SESSION_READONLY", "Finalized inventory rows are readonly.")
+
+        run = self._get_run(run_id)
+        if str(run.inventory_session_row_id) != row_id:
+            raise api_error(400, "AI_COUNT_RUN_ROW_MISMATCH", "AI count run does not belong to this inventory row.")
+        self._assert_run_ready_for_apply(run)
+
+        next_counted_stock = Decimal(str(run.result_count))
+        previous_counted_stock = row.counted_stock
+        previous_status = row.status.value
+
+        row.counted_stock = next_counted_stock
+        row.delta = next_counted_stock - Decimal(str(row.expected_stock)) if row.expected_stock is not None else None
+        row.status = InventoryRowStatus.COUNTED
+
+        self.audit_service.log_event(
+            entity_type="inventory_row",
+            entity_id=row_id,
+            action="AI_COUNT_APPLIED",
+            actor_user_id=actor_user.id,
+            title="KI-Zählung für Inventur übernommen",
+            description=f"Zeile auf {float(next_counted_stock):g} gesetzt.",
+            changes=[
+                {
+                    "field": "counted_stock",
+                    "label": "Gezählter Bestand",
+                    "before": f"{float(previous_counted_stock):g}" if previous_counted_stock is not None else None,
+                    "after": f"{float(next_counted_stock):g}",
+                },
+                {
+                    "field": "status",
+                    "label": "Status",
+                    "before": previous_status,
+                    "after": InventoryRowStatus.COUNTED.value,
+                },
+            ],
+            meta={
+                "run_id": run_id,
+                "row_id": row_id,
+                "item_id": str(row.item_id),
+                "result_count": int(run.result_count) if run.result_count is not None else None,
+            },
+        )
+
+        self.db.commit()
+        self.db.refresh(row)
+        return row
+
+    def _get_run(self, run_id: str) -> AiCountRun:
+        run = self.db.get(AiCountRun, run_id)
+        if not run:
+            raise api_error(404, "AI_COUNT_RUN_NOT_FOUND", "AI count run not found.")
+        return run
+
+    def _assert_run_ready_for_apply(self, run: AiCountRun) -> None:
+        if run.status != AiCountRunStatus.COMPLETED:
+            raise api_error(409, "AI_COUNT_RUN_NOT_COMPLETED", "AI count run is not completed.")
+        if run.result_count is None:
+            raise api_error(409, "AI_COUNT_RESULT_MISSING", "AI count run has no result count.")

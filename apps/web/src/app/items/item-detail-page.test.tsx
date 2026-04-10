@@ -23,6 +23,11 @@ vi.mock("@tanstack/react-query", async () => {
 });
 
 const useItemMock = vi.hoisted(() => vi.fn());
+const useSessionMock = vi.hoisted(() => vi.fn());
+
+vi.mock("@/components/ui/session-provider", () => ({
+  useSession: () => useSessionMock()
+}));
 
 vi.mock("@/features/items/hooks", () => ({
   useItem: (...args: unknown[]) => useItemMock(...args),
@@ -36,6 +41,12 @@ vi.mock("@/features/items/hooks", () => ({
 }));
 
 beforeEach(() => {
+  useSessionMock.mockReturnValue({
+    session: {
+      user: { id: "user-1", email: "editor@example.com", must_change_password: false },
+      roles: [{ id: "role-editor", name: "EDITOR" }]
+    }
+  });
   useItemMock.mockReturnValue({
     data: {
       id: "item-1",
@@ -71,6 +82,7 @@ test("Item detail page renders dense workbench sections", () => {
   expect(screen.getByText("Bestandslage")).toBeInTheDocument();
   expect(screen.getByText("Aktive Reservierungen")).toBeInTheDocument();
   expect(screen.getByText("Verlauf")).toBeInTheDocument();
+  expect(screen.getByText("KI-Zählvorschlag per Foto")).toBeInTheDocument();
   expect(screen.getByText(/Pflichtattribute fehlen/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Artikel bearbeiten" })).toBeInTheDocument();
 });

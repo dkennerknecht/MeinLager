@@ -94,3 +94,14 @@ async def inventory_row_ai_count(
 ):
     run = await AiCountService(db).count_from_image(file, actor_user=user, inventory_row_id=row_id)
     return AiCountRunResponse(id=str(run.id), status=run.status, result_count=run.result_count, confidence=run.confidence)
+
+
+@router.post("/rows/{row_id}/ai-count-runs/{run_id}/apply", response_model=InventorySessionRowResponse)
+def apply_inventory_row_ai_count(
+    row_id: str,
+    run_id: str,
+    db: Session = Depends(get_db),
+    user=Depends(require_role("EDITOR")),
+):
+    row = AiCountService(db).apply_inventory_row_count_run(row_id=row_id, run_id=run_id, actor_user=user)
+    return _row_to_schema(row)

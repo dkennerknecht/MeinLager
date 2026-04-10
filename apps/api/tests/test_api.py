@@ -54,6 +54,23 @@ def wait_for_restore_completion(admin_client, run_id: str, timeout_seconds: floa
         time.sleep(0.05)
     raise AssertionError(f"Restore run {run_id} did not finish in time.")
 
+
+def _mock_ai_count_provider(monkeypatch, result_count: int = 5, confidence: float = 0.88):
+    from app.integrations.openai import OpenAIImageCounter
+
+    monkeypatch.setattr(settings, "openai_api_key", "test-openai-key")
+
+    def fake_count_image(self, image_bytes: bytes, mime_type: str):
+        return {
+            "result_count": result_count,
+            "confidence": confidence,
+            "grouped_result_json": {"provider": "test", "mime_type": mime_type, "bytes": len(image_bytes)},
+            "notes": "mocked",
+            "raw_provider_response_json": {"mocked": True},
+        }
+
+    monkeypatch.setattr(OpenAIImageCounter, "count_image", fake_count_image)
+
 def test_login_success(client):
     response = client.post("/api/v1/auth/login", json={"email": "admin@example.com", "password": "secret"})
     assert response.status_code == 200
@@ -456,6 +473,80 @@ def test_item_history_contains_reservation_status_changes(writer_client):
     assert any(entry["entry_type"] == "RESERVATION_RELEASED" for entry in history)
 
 
+def test_item_ai_count_apply_creates_correction_and_history(writer_client, monkeypatch):
+    _mock_ai_count_provider(monkeypatch, result_count=8, confidence=0.93)
+    item = create_item(writer_client)
+
+    initial_movement = writer_client.post(
+        f"/api/v1/items/{item['id']}/movements",
+        json={"quantity": 3, "movement_type": "IN", "reason": "MANUAL"},
+    )
+    assert initial_movement.status_code == 200, initial_movement.text
+
+    run_response = writer_client.post(
+        f"/api/v1/items/{item['id']}/ai-count",
+        files=[("file", ("count.jpg", BytesIO(b"fake-image"), "image/jpeg"))],
+    )
+    assert run_response.status_code == 200, run_response.text
+    run = run_response.json()
+    assert run["status"] == "COMPLETED"
+    assert run["result_count"] == 8
+
+    apply_response = writer_client.post(f"/api/v1/items/{item['id']}/ai-count-runs/{run['id']}/apply")
+    assert apply_response.status_code == 200, apply_response.text
+    apply_payload = apply_response.json()
+    assert apply_payload["target_stock"] == 8.0
+    assert apply_payload["previous_stock"] == 3.0
+    assert apply_payload["delta"] == 5.0
+    assert apply_payload["applied"] is True
+    assert apply_payload["movement_id"] is not None
+
+    detail = writer_client.get(f"/api/v1/items/{item['id']}")
+    assert detail.status_code == 200
+    assert detail.json()["current_stock"] == 8.0
+
+    history = writer_client.get(f"/api/v1/items/{item['id']}/history").json()
+    assert any(entry["entry_type"] == "AI_COUNT_APPLIED" for entry in history)
+
+
+def test_item_ai_count_apply_returns_no_change_if_stock_already_matches(writer_client, monkeypatch):
+    _mock_ai_count_provider(monkeypatch, result_count=4, confidence=0.9)
+    item = create_item(writer_client)
+    writer_client.post(
+        f"/api/v1/items/{item['id']}/movements",
+        json={"quantity": 4, "movement_type": "IN", "reason": "MANUAL"},
+    )
+
+    run_response = writer_client.post(
+        f"/api/v1/items/{item['id']}/ai-count",
+        files=[("file", ("count.jpg", BytesIO(b"fake-image"), "image/jpeg"))],
+    )
+    run_id = run_response.json()["id"]
+
+    apply_response = writer_client.post(f"/api/v1/items/{item['id']}/ai-count-runs/{run_id}/apply")
+    assert apply_response.status_code == 200, apply_response.text
+    payload = apply_response.json()
+    assert payload["applied"] is False
+    assert payload["delta"] == 0.0
+    assert payload["movement_id"] is None
+
+
+def test_item_ai_count_apply_rejects_wrong_item_run_pair(writer_client, monkeypatch):
+    _mock_ai_count_provider(monkeypatch, result_count=2, confidence=0.84)
+    item_one = create_item(writer_client)
+    item_two = create_item(writer_client)
+
+    run_response = writer_client.post(
+        f"/api/v1/items/{item_one['id']}/ai-count",
+        files=[("file", ("count.jpg", BytesIO(b"fake-image"), "image/jpeg"))],
+    )
+    run_id = run_response.json()["id"]
+
+    apply_response = writer_client.post(f"/api/v1/items/{item_two['id']}/ai-count-runs/{run_id}/apply")
+    assert apply_response.status_code == 400, apply_response.text
+    assert apply_response.json()["error"]["code"] == "AI_COUNT_RUN_ITEM_MISMATCH"
+
+
 def test_item_image_order_can_be_reordered(writer_client):
     item = create_item(writer_client)
     upload = writer_client.post(
@@ -644,6 +735,52 @@ def test_finalize_not_possible_twice(writer_client):
     writer_client.post(f"/api/v1/inventory/sessions/{session['id']}/rows", json=[{"item_id": item["id"]}])
     assert writer_client.post(f"/api/v1/inventory/sessions/{session['id']}/finalize").status_code == 200
     assert writer_client.post(f"/api/v1/inventory/sessions/{session['id']}/finalize").status_code == 409
+
+
+def test_inventory_row_ai_count_apply_sets_counted_stock(writer_client, monkeypatch):
+    _mock_ai_count_provider(monkeypatch, result_count=7, confidence=0.95)
+    item = create_item(writer_client)
+    writer_client.post(f"/api/v1/items/{item['id']}/movements", json={"quantity": 5, "movement_type": "IN", "reason": "MANUAL"})
+    session = writer_client.post("/api/v1/inventory/sessions", json={"name": "AI Count Session"}).json()
+    session = writer_client.post(f"/api/v1/inventory/sessions/{session['id']}/rows", json=[{"item_id": item["id"]}]).json()
+    row = session["rows"][0]
+
+    run_response = writer_client.post(
+        f"/api/v1/inventory/rows/{row['id']}/ai-count",
+        files=[("file", ("row.jpg", BytesIO(b"row-image"), "image/jpeg"))],
+    )
+    assert run_response.status_code == 200, run_response.text
+    run_id = run_response.json()["id"]
+
+    apply_response = writer_client.post(f"/api/v1/inventory/rows/{row['id']}/ai-count-runs/{run_id}/apply")
+    assert apply_response.status_code == 200, apply_response.text
+    payload = apply_response.json()
+    assert payload["status"] == "COUNTED"
+    assert payload["counted_stock"] == 7.0
+    assert payload["delta"] == 2.0
+
+
+def test_non_editor_cannot_count_or_apply_ai_runs(client, monkeypatch):
+    _mock_ai_count_provider(monkeypatch, result_count=3, confidence=0.91)
+    assert client.post("/api/v1/auth/login", json={"email": "writer@example.com", "password": "secret"}).status_code == 200
+    item = create_item(client)
+    run_response = client.post(
+        f"/api/v1/items/{item['id']}/ai-count",
+        files=[("file", ("count.jpg", BytesIO(b"fake-image"), "image/jpeg"))],
+    )
+    assert run_response.status_code == 200, run_response.text
+    run_id = run_response.json()["id"]
+    assert client.post("/api/v1/auth/logout").status_code == 200
+    assert client.post("/api/v1/auth/login", json={"email": "viewer@example.com", "password": "secret"}).status_code == 200
+
+    count_response = client.post(
+        f"/api/v1/items/{item['id']}/ai-count",
+        files=[("file", ("count.jpg", BytesIO(b"fake-image"), "image/jpeg"))],
+    )
+    assert count_response.status_code == 403
+
+    apply_response = client.post(f"/api/v1/items/{item['id']}/ai-count-runs/{run_id}/apply")
+    assert apply_response.status_code == 403
 
 
 def test_attribute_resolution_and_missing_required_warning(writer_client):

@@ -1,5 +1,6 @@
 import { apiFetch, uploadFetch } from "@/lib/api";
 import { InventoryFinalizeResponse, InventorySession } from "@/features/inventory/types";
+import type { AiCountRun } from "@/features/ai/types";
 
 export function fetchInventorySessions() {
   return apiFetch<InventorySession[]>("/api/v1/inventory/sessions");
@@ -31,5 +32,9 @@ export function finalizeInventorySession(sessionId: string) {
 export function countInventoryRowFromImage(rowId: string, file: File) {
   const formData = new FormData();
   formData.append("file", file);
-  return uploadFetch(`/api/v1/inventory/rows/${rowId}/ai-count`, formData);
+  return uploadFetch<AiCountRun>(`/api/v1/inventory/rows/${rowId}/ai-count`, formData);
+}
+
+export function applyInventoryRowAiCountRun(rowId: string, runId: string) {
+  return apiFetch<InventorySession["rows"][number]>(`/api/v1/inventory/rows/${rowId}/ai-count-runs/${runId}/apply`, { method: "POST" });
 }

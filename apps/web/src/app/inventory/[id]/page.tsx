@@ -14,26 +14,34 @@ import { DataRow } from "@/components/ui/data-row";
 import { NotFoundPanel } from "@/components/ui/not-found-panel";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
+import { useSession } from "@/components/ui/session-provider";
 import { StatCard } from "@/components/ui/stat-card";
 import { StatusPill } from "@/components/ui/status-pill";
 import {
   addInventoryRows,
+  applyInventoryRowAiCountRun,
   countInventoryRowFromImage,
   finalizeInventorySession,
   updateInventoryRow
 } from "@/features/inventory/api";
 import { useInventorySession } from "@/features/inventory/hooks";
+import type { AiCountRun } from "@/features/ai/types";
 import { useItems } from "@/features/items/hooks";
 import { isNotFoundError } from "@/lib/api";
+import { hasRequiredRole } from "@/lib/roles";
 
 export default function InventoryDetailPage() {
   const params = useParams<{ id: string }>();
   const queryClient = useQueryClient();
+  const { session } = useSession();
   const { data, isLoading, error } = useInventorySession(params.id);
   const { data: items } = useItems();
   const [selectedItemId, setSelectedItemId] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [rowSuggestions, setRowSuggestions] = useState<Record<string, { result_count?: number | null; confidence?: number | null }>>({});
+  const [rowSuggestions, setRowSuggestions] = useState<Record<string, AiCountRun>>({});
+  const [rowErrorMessages, setRowErrorMessages] = useState<Record<string, string | null>>({});
+  const [applyingRowId, setApplyingRowId] = useState<string | null>(null);
+  const canEditInventory = hasRequiredRole(session, "EDITOR");
 
   const invalidate = async () => {
     await queryClient.invalidateQueries({ queryKey: ["inventory-session", params.id] });
@@ -86,7 +94,7 @@ export default function InventoryDetailPage() {
         subtitle="Inventur-Detail"
         description={`Status: ${data.status}`}
         meta={[`${data.rows.length} Zeilen`, `${changedRows} Abweichungen`]}
-        action={
+        action={canEditInventory ? (
           <ConfirmAction
             label="Finalisieren"
             onConfirm={() => {
@@ -95,14 +103,14 @@ export default function InventoryDetailPage() {
               }
             }}
           />
-        }
+        ) : null}
       />
       <div className="grid gap-4 md:grid-cols-3">
         <StatCard icon={ClipboardCheck} label="Zeilen" tone="accent" value={data.rows.length} />
         <StatCard icon={ClipboardCheck} label="Geprüft" value={reviewedRows} />
         <StatCard icon={AlertTriangle} label="Delta ≠ 0" tone={changedRows ? "warning" : "default"} value={changedRows} />
       </div>
-      {data.status !== "FINALIZED" ? (
+      {canEditInventory && data.status !== "FINALIZED" ? (
         <SectionCard description="Artikel in die Inventur aufnehmen. Der erwartete Bestand wird dabei festgehalten." icon={ClipboardCheck} title="Zeilen hinzufügen">
           <div className="flex flex-col gap-3 md:flex-row">
             <select
@@ -145,18 +153,26 @@ export default function InventoryDetailPage() {
                 </StatusPill>
               </div>
               <div className="grid gap-4 xl:grid-cols-[1.05fr_0.95fr]">
-                <InventoryRowEditor
-                  onSubmit={async (values) => {
-                    try {
-                      await updateInventoryRow(row.id, values);
-                      setErrorMessage(null);
-                      await invalidate();
-                    } catch (error) {
-                      setErrorMessage(error instanceof Error ? error.message : "Zeile konnte nicht gespeichert werden.");
-                    }
-                  }}
-                />
-                {data.status !== "FINALIZED" ? (
+                {canEditInventory && data.status !== "FINALIZED" ? (
+                  <InventoryRowEditor
+                    onSubmit={async (values) => {
+                      try {
+                        await updateInventoryRow(row.id, values);
+                        setErrorMessage(null);
+                        await invalidate();
+                      } catch (error) {
+                        setErrorMessage(error instanceof Error ? error.message : "Zeile konnte nicht gespeichert werden.");
+                      }
+                    }}
+                  />
+                ) : (
+                  <div className="rounded-xl border border-border bg-surface-strong p-4 text-sm text-ink/68">
+                    {canEditInventory
+                      ? "Nach der Finalisierung ist die Inventur schreibgeschützt."
+                      : "Diese Inventur ist für dein Rollenprofil schreibgeschützt."}
+                  </div>
+                )}
+                {canEditInventory && data.status !== "FINALIZED" ? (
                   <SectionCard
                     className="rounded-xl border border-border bg-surface-strong shadow-none"
                     description="Optionaler Bild-Upload für einen KI-Zählvorschlag auf dieser Zeile."
@@ -164,27 +180,72 @@ export default function InventoryDetailPage() {
                     title="KI-Vorschlag"
                   >
                     <UploadDropzone
+                      accept="image/*"
                       label="KI-Zählvorschlag für diese Zeile"
                       onFile={(file) => {
                         countInventoryRowFromImage(row.id, file)
                           .then((result) => {
-                            const payload = result as { result_count?: number | null; confidence?: number | null };
-                            setRowSuggestions((current) => ({ ...current, [row.id]: payload }));
+                            setRowSuggestions((current) => ({ ...current, [row.id]: result as AiCountRun }));
+                            setRowErrorMessages((current) => ({ ...current, [row.id]: null }));
                           })
-                          .catch((error: Error) => setErrorMessage(error.message));
+                          .catch((error: Error) =>
+                            setRowErrorMessages((current) => ({ ...current, [row.id]: error.message }))
+                          );
                       }}
                     />
                     {rowSuggestions[row.id] ? (
-                      <DataRow
-                        description={`Confidence ${rowSuggestions[row.id]?.confidence ?? "-"}`}
-                        meta={<StatusPill tone="accent">Vorschlag</StatusPill>}
-                        title={`Erkannte Anzahl ${rowSuggestions[row.id]?.result_count ?? "-"}`}
-                      />
+                      <div className="space-y-3">
+                        <DataRow
+                          description={`Confidence ${rowSuggestions[row.id]?.confidence ?? "-"}`}
+                          meta={<StatusPill tone="accent">Vorschlag</StatusPill>}
+                          title={`Erkannte Anzahl ${rowSuggestions[row.id]?.result_count ?? "-"}`}
+                        />
+                        <button
+                          className="rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-accent-contrast disabled:opacity-50"
+                          disabled={
+                            applyingRowId === row.id ||
+                            rowSuggestions[row.id]?.status !== "COMPLETED" ||
+                            rowSuggestions[row.id]?.result_count === null ||
+                            rowSuggestions[row.id]?.result_count === undefined
+                          }
+                          onClick={() => {
+                            const run = rowSuggestions[row.id];
+                            if (!run?.id) {
+                              return;
+                            }
+                            setApplyingRowId(row.id);
+                            applyInventoryRowAiCountRun(row.id, run.id)
+                              .then(async () => {
+                                setRowErrorMessages((current) => ({ ...current, [row.id]: null }));
+                                setRowSuggestions((current) => {
+                                  const next = { ...current };
+                                  delete next[row.id];
+                                  return next;
+                                });
+                                await invalidate();
+                              })
+                              .catch((error: Error) =>
+                                setRowErrorMessages((current) => ({ ...current, [row.id]: error.message }))
+                              )
+                              .finally(() => setApplyingRowId(null));
+                          }}
+                          type="button"
+                        >
+                          Übernehmen
+                        </button>
+                      </div>
+                    ) : null}
+                    {rowErrorMessages[row.id] ? (
+                      <p className="rounded-xl border border-danger/40 bg-danger-soft px-3 py-2 text-sm text-danger">
+                        {rowErrorMessages[row.id]}
+                      </p>
                     ) : null}
                   </SectionCard>
                 ) : (
                   <div className="rounded-xl border border-border bg-surface-strong p-4 text-sm text-ink/68">
-                    Nach der Finalisierung ist die Inventur schreibgeschützt. Weitere KI-Vorschläge oder Zeilenänderungen sind gesperrt.
+                    {canEditInventory
+                      ? "Nach der Finalisierung sind weitere KI-Vorschläge gesperrt."
+                      : "KI-Vorschläge sind nur für Nutzer mit Bearbeitungsrechten verfügbar."}
                   </div>
                 )}
               </div>

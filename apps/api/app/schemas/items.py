@@ -80,6 +80,19 @@ class ItemHistoryEntryResponse(BaseModel):
     meta: dict | None = None
 
 
+class ItemAiCountApplyResponse(BaseModel):
+    run_id: str
+    item_id: str
+    target_stock: float
+    previous_stock: float
+    delta: float
+    applied: bool
+    movement_id: str | None = None
+    movement_type: str | None = None
+    reason: str | None = None
+    message: str | None = None
+
+
 class ItemListItem(BaseModel):
     id: str
     name: str

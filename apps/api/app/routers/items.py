@@ -4,7 +4,18 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.dependencies import get_current_user, require_role
 from app.schemas.ai import AiCountRunResponse
-from app.schemas.items import ItemBulkDelete, ItemBulkUpdate, ItemCreate, ItemDetailResponse, ItemHistoryEntryResponse, ItemImageOrderUpdate, ItemImageResponse, ItemListItem, ItemUpdate
+from app.schemas.items import (
+    ItemAiCountApplyResponse,
+    ItemBulkDelete,
+    ItemBulkUpdate,
+    ItemCreate,
+    ItemDetailResponse,
+    ItemHistoryEntryResponse,
+    ItemImageOrderUpdate,
+    ItemImageResponse,
+    ItemListItem,
+    ItemUpdate,
+)
 from app.schemas.reservations import ReservationCreate, ReservationResponse
 from app.schemas.stock import StockMovementCreate, StockMovementResponse
 from app.schemas.technical_fields import TechnicalFieldValueResponse, TechnicalFieldValueUpsert
@@ -242,6 +253,17 @@ async def count_item_from_image(
 ):
     run = await AiCountService(db).count_from_image(file, actor_user=user, item_id=item_id)
     return AiCountRunResponse(id=str(run.id), status=run.status, result_count=run.result_count, confidence=run.confidence)
+
+
+@router.post("/{item_id}/ai-count-runs/{run_id}/apply", response_model=ItemAiCountApplyResponse)
+def apply_item_ai_count(
+    item_id: str,
+    run_id: str,
+    db: Session = Depends(get_db),
+    user=Depends(require_role("EDITOR")),
+):
+    payload = AiCountService(db).apply_item_count_run(item_id, run_id, user)
+    return ItemAiCountApplyResponse(**payload)
 
 
 @router.get("/{item_id}/reservations", response_model=list[ReservationResponse])

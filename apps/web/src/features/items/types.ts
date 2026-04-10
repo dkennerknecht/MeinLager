@@ -55,6 +55,19 @@ export type ItemHistoryEntry = {
   meta?: Record<string, unknown> | null;
 };
 
+export type ItemAiCountApplyResult = {
+  run_id: string;
+  item_id: string;
+  target_stock: number;
+  previous_stock: number;
+  delta: number;
+  applied: boolean;
+  movement_id?: string | null;
+  movement_type?: string | null;
+  reason?: string | null;
+  message?: string | null;
+};
+
 export type ItemDetail = {
   id: string;
   name: string;

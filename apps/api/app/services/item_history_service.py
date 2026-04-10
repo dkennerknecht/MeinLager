@@ -38,7 +38,7 @@ class ItemHistoryService:
                 select(AuditLog).where(
                     AuditLog.entity_type == "item",
                     AuditLog.entity_id == item_id,
-                    AuditLog.action.in_(["ITEM_CREATED", "ITEM_UPDATED", "IMAGE_REORDERED"]),
+                    AuditLog.action.in_(["ITEM_CREATED", "ITEM_UPDATED", "IMAGE_REORDERED", "AI_COUNT_APPLIED"]),
                 )
             ).all()
         )
@@ -93,6 +93,8 @@ class ItemHistoryService:
         occurred_at = movement.created_at if movement.created_at else datetime.now(UTC)
         if movement.reason == "INVENTORY_FINALIZE":
             title = "Inventurkorrektur"
+        elif movement.reason == "AI_COUNT_APPLY":
+            title = "KI-Zählung übernommen"
         elif movement.movement_type == StockMovementType.IN:
             title = "Bestand eingebucht"
         elif movement.movement_type == StockMovementType.OUT:
@@ -205,6 +207,7 @@ class ItemHistoryService:
             "INITIAL_STOCK": "Initialbestand",
             "MANUAL": "Manuelle Buchung",
             "INVENTORY_FINALIZE": "Inventurabschluss",
+            "AI_COUNT_APPLY": "KI-Zählung übernommen",
             "DELIVERY": "Lieferung",
         }
         return mapping.get(reason, reason)

@@ -53,12 +53,14 @@ def setup_database(tmp_path):
 
     admin = User(email=normalize_email("admin@example.com"), password_hash=hash_password("secret"), is_active=True)
     writer = User(email=normalize_email("writer@example.com"), password_hash=hash_password("secret"), is_active=True)
-    db.add_all([admin, writer])
+    viewer = User(email=normalize_email("viewer@example.com"), password_hash=hash_password("secret"), is_active=True)
+    db.add_all([admin, writer, viewer])
     db.flush()
     db.add_all(
         [
             UserRole(user_id=admin.id, role_id=admin_role.id),
             UserRole(user_id=writer.id, role_id=write_role.id),
+            UserRole(user_id=viewer.id, role_id=read_role.id),
         ]
     )
     category = Category(name="Elektronik", icon_name="plug")
@@ -132,6 +134,13 @@ def admin_client(client: TestClient):
 @pytest.fixture
 def writer_client(client: TestClient):
     response = client.post("/api/v1/auth/login", json={"email": "writer@example.com", "password": "secret"})
+    assert response.status_code == 200
+    return client
+
+
+@pytest.fixture
+def viewer_client(client: TestClient):
+    response = client.post("/api/v1/auth/login", json={"email": "viewer@example.com", "password": "secret"})
     assert response.status_code == 200
     return client
 

@@ -2,6 +2,7 @@ from sqlalchemy import select, text
 
 from app.models.user import User
 from app.repositories.item_repository import ItemRepository
+from app.services.audit_service import AuditService
 from app.services.item_history_service import ItemHistoryService
 from app.services.item_service import ItemService
 from app.services.stock_service import StockService
@@ -89,3 +90,40 @@ def test_item_history_service_adds_fallback_entries_for_legacy_items_without_aud
 
     assert any(entry["entry_type"] == "ITEM_CREATED" for entry in history)
     assert any(entry["entry_type"] == "ITEM_UPDATED" for entry in history)
+
+
+def test_item_history_service_includes_ai_count_apply_entries(db_session):
+    writer = _get_writer(db_session)
+    item = ItemService(db_session).create_item(
+        {
+            "name": "AI Item",
+            "manufacturer": "Acme",
+            "description": "AI Test",
+            "unit": "pcs",
+        },
+        actor_user=writer,
+    )
+    StockService(db_session).create_movement(
+        str(item.id),
+        3,
+        "CORRECTION",
+        "AI_COUNT_APPLY",
+        "Run abc",
+        actor_user=writer,
+    )
+    AuditService(db_session).log_event(
+        entity_type="item",
+        entity_id=str(item.id),
+        action="AI_COUNT_APPLIED",
+        actor_user_id=str(writer.id),
+        title="KI-Zählung übernommen",
+        description="Soll-Bestand gesetzt",
+        meta={"run_id": "abc"},
+    )
+    db_session.commit()
+
+    history = ItemHistoryService(db_session).list_history(str(item.id))
+
+    assert any(entry["entry_type"] == "AI_COUNT_APPLIED" for entry in history)
+    movement_entry = next(entry for entry in history if entry["entry_type"] == "STOCK_CORRECTION")
+    assert "KI-Zählung übernommen" in (movement_entry["description"] or "")

@@ -1,5 +1,6 @@
 import { apiFetch, uploadFetch } from "@/lib/api";
-import { ItemDetail, ItemHistoryEntry, ItemMeta } from "@/features/items/types";
+import { ItemDetail, ItemHistoryEntry, ItemMeta, ItemAiCountApplyResult } from "@/features/items/types";
+import type { AiCountRun } from "@/features/ai/types";
 
 export async function fetchItems(params?: { q?: string; category_id?: string; manufacturer?: string; limit?: number; offset?: number }) {
   return apiFetch<ItemDetail[]>("/api/v1/items", { searchParams: params });
@@ -74,5 +75,9 @@ export async function reorderItemImages(id: string, imageIds: string[]) {
 export async function countItemFromImage(id: string, file: File) {
   const formData = new FormData();
   formData.append("file", file);
-  return uploadFetch(`/api/v1/items/${id}/ai-count`, formData);
+  return uploadFetch<AiCountRun>(`/api/v1/items/${id}/ai-count`, formData);
+}
+
+export async function applyItemAiCountRun(id: string, runId: string) {
+  return apiFetch<ItemAiCountApplyResult>(`/api/v1/items/${id}/ai-count-runs/${runId}/apply`, { method: "POST" });
 }

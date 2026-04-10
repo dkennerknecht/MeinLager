@@ -10,6 +10,7 @@ import { useParams } from "next/navigation";
 
 import { buildAttributeValueState, CustomFieldsPanel } from "@/components/items/custom-fields-panel";
 import { ItemHistory } from "@/components/items/item-history";
+import { useSession } from "@/components/ui/session-provider";
 import { AnchoredErrorNotice } from "@/components/ui/anchored-error-notice";
 import { Card } from "@/components/ui/card";
 import { InfoList, InfoListItem } from "@/components/ui/info-list";
@@ -21,6 +22,8 @@ import { UploadDropzone } from "@/components/ui/upload-dropzone";
 import {
   createMovement,
   createReservation,
+  countItemFromImage,
+  applyItemAiCountRun,
   reorderItemImages,
   updateItem,
   updateItemAttributes,
@@ -28,12 +31,14 @@ import {
 } from "@/features/items/api";
 import { useItem, useItemHistory, useMeta } from "@/features/items/hooks";
 import type { ItemDetail } from "@/features/items/types";
+import type { AiCountRun } from "@/features/ai/types";
 import { ITEM_IMAGE_MAX_COUNT, ITEM_IMAGE_MAX_FILE_SIZE_MB, validateItemImageFiles } from "@/features/items/upload-validation";
 import { cancelReservation, fetchReservationTargetSuggestions, releaseReservation } from "@/features/reservations/api";
 import { useStorageOverview } from "@/features/storage/hooks";
 import { getApiUrl } from "@/lib/env";
 import { getNamedIcon } from "@/lib/icon-registry";
 import { isNotFoundError } from "@/lib/api";
+import { hasRequiredRole } from "@/lib/roles";
 
 const inputClassName = "w-full rounded-2xl border border-border bg-surface px-4 py-3 text-sm text-ink outline-hidden";
 
@@ -111,6 +116,7 @@ function formatAttributeValue(attribute: OverviewAttribute) {
 export default function ItemDetailPage() {
   const params = useParams<{ id: string }>();
   const queryClient = useQueryClient();
+  const { session } = useSession();
   const { data, isLoading, error } = useItem(params.id);
   const { data: historyEntries = [], isLoading: isHistoryLoading } = useItemHistory(params.id);
   const { data: meta } = useMeta();
@@ -128,6 +134,9 @@ export default function ItemDetailPage() {
   const [reservationDraft, setReservationDraft] = useState<ReservationDraft>({ quantity: "1", target_label: "" });
   const [movementDraft, setMovementDraft] = useState<MovementDraft>({ quantity: "1", movement_type: "IN", reason: "MANUAL" });
   const [showReservationSuggestions, setShowReservationSuggestions] = useState(false);
+  const [aiCountSuggestion, setAiCountSuggestion] = useState<AiCountRun | null>(null);
+  const [aiCountError, setAiCountError] = useState<string | null>(null);
+  const canEditItem = hasRequiredRole(session, "EDITOR");
 
   const invalidate = async () => {
     await queryClient.invalidateQueries({ queryKey: ["item", params.id] });
@@ -247,6 +256,26 @@ export default function ItemDetailPage() {
         .map((image) => image.id);
       setImageOrder(fallbackOrder);
     }
+  });
+
+  const itemAiCountMutation = useMutation({
+    mutationFn: (file: File) => countItemFromImage(params.id, file),
+    onSuccess: (result) => {
+      setAiCountSuggestion(result as AiCountRun);
+      setAiCountError(null);
+      setStatusMessage("KI-Zählvorschlag erstellt.");
+    },
+    onError: (error: Error) => setAiCountError(error.message),
+  });
+
+  const applyAiCountMutation = useMutation({
+    mutationFn: (runId: string) => applyItemAiCountRun(params.id, runId),
+    onSuccess: async (result) => {
+      setAiCountError(null);
+      setStatusMessage(result.message || "KI-Zählvorschlag übernommen.");
+      await invalidate();
+    },
+    onError: (error: Error) => setAiCountError(error.message),
   });
 
   const reservationTargetQuery = reservationDraft.target_label.trim();
@@ -949,6 +978,50 @@ export default function ItemDetailPage() {
           )}
         </SectionCard>
       </div>
+      {canEditItem ? (
+        <SectionCard
+          contentClassName="space-y-4"
+          description="Foto hochladen, KI-Vorschlag prüfen und manuell übernehmen."
+          icon={Camera}
+          title="KI-Zählvorschlag per Foto"
+        >
+          <UploadDropzone
+            accept="image/*"
+            footer="Kamera oder Galerie, maximal 10 MB."
+            label="Foto für KI-Zählung auswählen"
+            onFile={(file) => {
+              setAiCountError(null);
+              itemAiCountMutation.mutate(file);
+            }}
+          />
+          {aiCountSuggestion ? (
+            <div className="rounded-2xl border border-border/70 bg-surface-strong/55 px-4 py-4">
+              <p className="text-sm text-ink/70">Status: {aiCountSuggestion.status}</p>
+              <p className="mt-1 text-base font-semibold text-ink">Erkannte Anzahl: {aiCountSuggestion.result_count ?? "-"}</p>
+              <p className="mt-1 text-sm text-ink/70">Confidence: {aiCountSuggestion.confidence ?? "-"}</p>
+              <button
+                className="mt-4 rounded-2xl bg-accent px-4 py-3 text-sm font-medium text-[color:var(--app-accent-contrast)] disabled:opacity-50"
+                disabled={
+                  applyAiCountMutation.isPending ||
+                  itemAiCountMutation.isPending ||
+                  aiCountSuggestion.status !== "COMPLETED" ||
+                  aiCountSuggestion.result_count === null ||
+                  aiCountSuggestion.result_count === undefined
+                }
+                onClick={() => {
+                  if (aiCountSuggestion.id) {
+                    applyAiCountMutation.mutate(aiCountSuggestion.id);
+                  }
+                }}
+                type="button"
+              >
+                Übernehmen
+              </button>
+            </div>
+          ) : null}
+          {aiCountError ? <p className="rounded-2xl border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger">{aiCountError}</p> : null}
+        </SectionCard>
+      ) : null}
       <ItemHistory entries={historyEntries} isLoading={isHistoryLoading} />
       {isLightboxOpen && primaryImageUrl ? (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-ink/82 p-4 backdrop-blur-sm" onClick={() => setIsLightboxOpen(false)} role="dialog">
