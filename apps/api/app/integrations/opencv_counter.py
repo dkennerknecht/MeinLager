@@ -22,14 +22,16 @@ class OpenCVImageCounter:
         contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         image_h, image_w = mask.shape[:2]
         image_area = float(image_h * image_w)
-        min_area = max(16.0, image_area * 0.00008)
+        min_area = max(24.0, min(48.0, image_area * 0.00008))
         max_area = image_area * 0.05
 
+        candidate_count = 0
         accepted_count = 0
         for contour in contours:
             area = float(cv2.contourArea(contour))
             if area < min_area or area > max_area:
                 continue
+            candidate_count += 1
             x, y, width, height = cv2.boundingRect(contour)
             if width < 3 or height < 3:
                 continue
@@ -38,8 +40,8 @@ class OpenCVImageCounter:
                 continue
             accepted_count += 1
 
-        total_candidates = len(contours)
-        acceptance_ratio = (accepted_count / total_candidates) if total_candidates else 1.0
+        total_contours = len(contours)
+        acceptance_ratio = (accepted_count / candidate_count) if candidate_count else 1.0
         confidence = round(max(0.2, min(0.95, 0.35 + (0.6 * acceptance_ratio))), 4)
 
         return {
@@ -58,7 +60,8 @@ class OpenCVImageCounter:
                 "image_height": image_h,
                 "min_area": min_area,
                 "max_area": max_area,
-                "total_candidates": total_candidates,
+                "total_contours": total_contours,
+                "candidate_count": candidate_count,
                 "accepted_count": accepted_count,
                 "acceptance_ratio": round(acceptance_ratio, 4),
             },
