@@ -54,7 +54,11 @@ ml-count-benchmark:
 
 ml-count-retrain:
 	@if [ -z "$(DATASET_CSV)" ]; then echo "Usage: make ml-count-retrain DATASET_CSV=... [ACTIVE_MODEL=apps/api/ml/models/count-regressor.user22.pkl] [GATE_EXACT_MIN=0.95]"; exit 1; fi
-	$(PYTHON_API) apps/api/ml/scripts/retrain_count_regressor.py --dataset-csv $(DATASET_CSV) --active-model "$(or $(ACTIVE_MODEL),apps/api/ml/models/count-regressor.user22.pkl)" --gate-exact-min "$(or $(GATE_EXACT_MIN),0.95)" $(if $(MODEL_OUT),--model-out "$(MODEL_OUT)",) $(if $(REPORT_DIR),--report-dir "$(REPORT_DIR)",)
+	$(PYTHON_API) apps/api/ml/scripts/retrain_count_regressor.py --dataset-csv $(DATASET_CSV) --active-model "$(or $(ACTIVE_MODEL),apps/api/ml/models/count-regressor.user22.pkl)" --gate-exact-min "$(or $(GATE_EXACT_MIN),0.95)" $(if $(MODEL_OUT),--model-out "$(MODEL_OUT)",) $(if $(REPORT_DIR),--report-dir "$(REPORT_DIR)",) $(if $(IMAGE_SIZE),--image-size "$(IMAGE_SIZE)",) $(if $(K),--k "$(K)",)
+
+ml-count-tune:
+	@if [ -z "$(DATASET_CSV)" ]; then echo "Usage: make ml-count-tune DATASET_CSV=... [IMAGE_SIZES='64,96,128,160,192'] [K_VALUES='1,2,3,4,5,7,9'] [TOP_K=5] [REPORT_JSON=apps/api/ml/reports/count-tune.json]"; exit 1; fi
+	$(PYTHON_API) apps/api/ml/scripts/tune_count_regressor.py --dataset-csv $(DATASET_CSV) --top-k "$(or $(TOP_K),5)" $(if $(IMAGE_SIZES),--image-sizes "$(IMAGE_SIZES)",) $(if $(K_VALUES),--k-values "$(K_VALUES)",) $(if $(REPORT_JSON),--report-json "$(REPORT_JSON)",)
 
 ml-train:
 	$(PYTHON_API) apps/api/ml/scripts/train_yolo.py --data apps/api/ml/config/dataset.example.yaml

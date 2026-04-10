@@ -100,6 +100,14 @@ This creates:
 - benchmark report under `apps/api/ml/reports/`
 - active model update only if `exact_match_rate_test >= GATE_EXACT_MIN`
 
+5. Auto-tune `image_size` + `k` before retrain:
+
+```bash
+make ml-count-tune DATASET_CSV=apps/api/ml/config/count_dataset.local.csv REPORT_JSON=apps/api/ml/reports/count-tune.json
+```
+
+The command prints best settings and a ready-to-run retrain command.
+
 ## 2) Prepare Dataset
 
 Place images and labels in:
