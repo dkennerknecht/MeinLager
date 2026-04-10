@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { Ghost } from "lucide-react";
 
@@ -18,18 +19,16 @@ type NotFoundCopy = {
 function NotFoundCaricature({ kind }: { kind: MissingResourceKind }) {
   if (kind === "item") {
     return (
-      <svg aria-hidden="true" className="h-36 w-full text-ink/70" viewBox="0 0 360 160">
-        <rect fill="currentColor" height="10" opacity="0.22" rx="5" width="320" x="20" y="136" />
-        <rect fill="currentColor" height="58" opacity="0.25" rx="12" width="86" x="38" y="48" />
-        <circle cx="66" cy="74" fill="currentColor" opacity="0.7" r="6" />
-        <circle cx="96" cy="74" fill="currentColor" opacity="0.7" r="6" />
-        <path d="M61 91C67 98 95 98 101 91" fill="none" opacity="0.7" stroke="currentColor" strokeLinecap="round" strokeWidth="4" />
-        <path d="M133 58l34-14" fill="none" opacity="0.6" stroke="currentColor" strokeLinecap="round" strokeWidth="5" />
-        <path d="M136 87l31 8" fill="none" opacity="0.6" stroke="currentColor" strokeLinecap="round" strokeWidth="5" />
-        <path d="M192 98h100" fill="none" opacity="0.35" stroke="currentColor" strokeDasharray="8 8" strokeLinecap="round" strokeWidth="4" />
-        <path d="M270 74h44" fill="none" opacity="0.5" stroke="currentColor" strokeLinecap="round" strokeWidth="5" />
-        <circle cx="319" cy="73" fill="currentColor" opacity="0.55" r="8" />
-      </svg>
+      <div className="overflow-hidden rounded-xl border border-border/70 bg-surface">
+        <Image
+          alt="Confused warehouse worker looking for a missing item"
+          className="h-44 w-full object-contain"
+          height={1024}
+          priority
+          src="/images/not-found/item-not-found.png"
+          width={1536}
+        />
+      </div>
     );
   }
 
