@@ -38,8 +38,11 @@ export default function InventoryDetailPage() {
   const { data: items } = useItems();
   const [selectedItemId, setSelectedItemId] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [rowSuggestions, setRowSuggestions] = useState<Record<string, AiCountRun>>({});
-  const [rowErrorMessages, setRowErrorMessages] = useState<Record<string, string | null>>({});
+  const [rowFastSuggestions, setRowFastSuggestions] = useState<Record<string, AiCountRun>>({});
+  const [rowFinalSuggestions, setRowFinalSuggestions] = useState<Record<string, AiCountRun>>({});
+  const [rowFastErrorMessages, setRowFastErrorMessages] = useState<Record<string, string | null>>({});
+  const [rowFinalErrorMessages, setRowFinalErrorMessages] = useState<Record<string, string | null>>({});
+  const [rowApplyErrorMessages, setRowApplyErrorMessages] = useState<Record<string, string | null>>({});
   const [applyingRowId, setApplyingRowId] = useState<string | null>(null);
   const canEditInventory = hasRequiredRole(session, "EDITOR");
 
@@ -175,7 +178,7 @@ export default function InventoryDetailPage() {
                 {canEditInventory && data.status !== "FINALIZED" ? (
                   <SectionCard
                     className="rounded-xl border border-border bg-surface-strong shadow-none"
-                    description="Optionaler Bild-Upload für einen KI-Zählvorschlag auf dieser Zeile."
+                    description="Schnellwert per OpenCV, Finalwert per Count-ML."
                     icon={ScanSearch}
                     title="KI-Vorschlag"
                   >
@@ -183,41 +186,81 @@ export default function InventoryDetailPage() {
                       accept="image/*"
                       label="KI-Zählvorschlag für diese Zeile"
                       onFile={(file) => {
-                        countInventoryRowFromImage(row.id, file)
+                        setRowFastSuggestions((current) => {
+                          const next = { ...current };
+                          delete next[row.id];
+                          return next;
+                        });
+                        setRowFinalSuggestions((current) => {
+                          const next = { ...current };
+                          delete next[row.id];
+                          return next;
+                        });
+                        setRowFastErrorMessages((current) => ({ ...current, [row.id]: null }));
+                        setRowFinalErrorMessages((current) => ({ ...current, [row.id]: null }));
+                        setRowApplyErrorMessages((current) => ({ ...current, [row.id]: null }));
+
+                        countInventoryRowFromImage(row.id, file, { provider: "opencv" })
                           .then((result) => {
-                            setRowSuggestions((current) => ({ ...current, [row.id]: result as AiCountRun }));
-                            setRowErrorMessages((current) => ({ ...current, [row.id]: null }));
+                            setRowFastSuggestions((current) => ({ ...current, [row.id]: result as AiCountRun }));
                           })
                           .catch((error: Error) =>
-                            setRowErrorMessages((current) => ({ ...current, [row.id]: error.message }))
+                            setRowFastErrorMessages((current) => ({ ...current, [row.id]: error.message }))
+                          );
+
+                        countInventoryRowFromImage(row.id, file, { provider: "count_ml" })
+                          .then((result) => {
+                            setRowFinalSuggestions((current) => ({ ...current, [row.id]: result as AiCountRun }));
+                          })
+                          .catch((error: Error) =>
+                            setRowFinalErrorMessages((current) => ({ ...current, [row.id]: error.message }))
                           );
                       }}
                     />
-                    {rowSuggestions[row.id] ? (
+                    {rowFastSuggestions[row.id] ? (
                       <div className="space-y-3">
                         <DataRow
-                          description={`Confidence ${rowSuggestions[row.id]?.confidence ?? "-"}`}
-                          meta={<StatusPill tone="accent">Vorschlag</StatusPill>}
-                          title={`Erkannte Anzahl ${rowSuggestions[row.id]?.result_count ?? "-"}`}
+                          description={`Confidence ${rowFastSuggestions[row.id]?.confidence ?? "-"}`}
+                          meta={<StatusPill tone="accent">Fast</StatusPill>}
+                          title={`Schnellwert ${rowFastSuggestions[row.id]?.result_count ?? "-"}`}
+                        />
+                      </div>
+                    ) : null}
+                    {rowFastErrorMessages[row.id] ? (
+                      <p className="rounded-xl border border-danger/40 bg-danger-soft px-3 py-2 text-sm text-danger">
+                        {rowFastErrorMessages[row.id]}
+                      </p>
+                    ) : null}
+                    {rowFinalSuggestions[row.id] ? (
+                      <div className="space-y-3">
+                        <DataRow
+                          description={`Confidence ${rowFinalSuggestions[row.id]?.confidence ?? "-"} · Model ${rowFinalSuggestions[row.id]?.model_version ?? "-"}`}
+                          meta={<StatusPill tone="success">Final</StatusPill>}
+                          title={`Finalwert ${rowFinalSuggestions[row.id]?.result_count ?? "-"}`}
                         />
                         <button
                           className="rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-accent-contrast disabled:opacity-50"
                           disabled={
                             applyingRowId === row.id ||
-                            rowSuggestions[row.id]?.status !== "COMPLETED" ||
-                            rowSuggestions[row.id]?.result_count === null ||
-                            rowSuggestions[row.id]?.result_count === undefined
+                            rowFinalSuggestions[row.id]?.status !== "COMPLETED" ||
+                            rowFinalSuggestions[row.id]?.result_count === null ||
+                            rowFinalSuggestions[row.id]?.result_count === undefined
                           }
                           onClick={() => {
-                            const run = rowSuggestions[row.id];
+                            const run = rowFinalSuggestions[row.id];
                             if (!run?.id) {
                               return;
                             }
                             setApplyingRowId(row.id);
                             applyInventoryRowAiCountRun(row.id, run.id)
                               .then(async () => {
-                                setRowErrorMessages((current) => ({ ...current, [row.id]: null }));
-                                setRowSuggestions((current) => {
+                                setRowApplyErrorMessages((current) => ({ ...current, [row.id]: null }));
+                                setRowFastSuggestions((current) => {
+                                  const next = { ...current };
+                                  delete next[row.id];
+                                  return next;
+                                });
+                                setRowFinalSuggestions((current) => {
                                   const next = { ...current };
                                   delete next[row.id];
                                   return next;
@@ -225,7 +268,7 @@ export default function InventoryDetailPage() {
                                 await invalidate();
                               })
                               .catch((error: Error) =>
-                                setRowErrorMessages((current) => ({ ...current, [row.id]: error.message }))
+                                setRowApplyErrorMessages((current) => ({ ...current, [row.id]: error.message }))
                               )
                               .finally(() => setApplyingRowId(null));
                           }}
@@ -235,9 +278,14 @@ export default function InventoryDetailPage() {
                         </button>
                       </div>
                     ) : null}
-                    {rowErrorMessages[row.id] ? (
+                    {rowFinalErrorMessages[row.id] ? (
                       <p className="rounded-xl border border-danger/40 bg-danger-soft px-3 py-2 text-sm text-danger">
-                        {rowErrorMessages[row.id]}
+                        {rowFinalErrorMessages[row.id]}
+                      </p>
+                    ) : null}
+                    {rowApplyErrorMessages[row.id] ? (
+                      <p className="rounded-xl border border-danger/40 bg-danger-soft px-3 py-2 text-sm text-danger">
+                        {rowApplyErrorMessages[row.id]}
                       </p>
                     ) : null}
                   </SectionCard>

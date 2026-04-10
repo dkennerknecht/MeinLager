@@ -72,10 +72,15 @@ export async function reorderItemImages(id: string, imageIds: string[]) {
   return apiFetch(`/api/v1/items/${id}/images/order`, { method: "PATCH", body: JSON.stringify({ image_ids: imageIds }) });
 }
 
-export async function countItemFromImage(id: string, file: File) {
+export async function countItemFromImage(id: string, file: File, options?: { provider?: "openai" | "opencv" | "count_ml" }) {
   const formData = new FormData();
   formData.append("file", file);
-  return uploadFetch<AiCountRun>(`/api/v1/items/${id}/ai-count`, formData);
+  return apiFetch<AiCountRun>(`/api/v1/items/${id}/ai-count`, {
+    method: "POST",
+    body: formData,
+    headers: {},
+    searchParams: { provider: options?.provider }
+  });
 }
 
 export async function applyItemAiCountRun(id: string, runId: string) {

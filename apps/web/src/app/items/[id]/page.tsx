@@ -134,8 +134,11 @@ export default function ItemDetailPage() {
   const [reservationDraft, setReservationDraft] = useState<ReservationDraft>({ quantity: "1", target_label: "" });
   const [movementDraft, setMovementDraft] = useState<MovementDraft>({ quantity: "1", movement_type: "IN", reason: "MANUAL" });
   const [showReservationSuggestions, setShowReservationSuggestions] = useState(false);
-  const [aiCountSuggestion, setAiCountSuggestion] = useState<AiCountRun | null>(null);
-  const [aiCountError, setAiCountError] = useState<string | null>(null);
+  const [aiFastSuggestion, setAiFastSuggestion] = useState<AiCountRun | null>(null);
+  const [aiFinalSuggestion, setAiFinalSuggestion] = useState<AiCountRun | null>(null);
+  const [aiFastError, setAiFastError] = useState<string | null>(null);
+  const [aiFinalError, setAiFinalError] = useState<string | null>(null);
+  const [aiApplyError, setAiApplyError] = useState<string | null>(null);
   const canEditItem = hasRequiredRole(session, "EDITOR");
 
   const invalidate = async () => {
@@ -258,24 +261,33 @@ export default function ItemDetailPage() {
     }
   });
 
-  const itemAiCountMutation = useMutation({
-    mutationFn: (file: File) => countItemFromImage(params.id, file),
+  const itemAiFastMutation = useMutation({
+    mutationFn: (file: File) => countItemFromImage(params.id, file, { provider: "opencv" }),
     onSuccess: (result) => {
-      setAiCountSuggestion(result as AiCountRun);
-      setAiCountError(null);
-      setStatusMessage("KI-Zählvorschlag erstellt.");
+      setAiFastSuggestion(result as AiCountRun);
+      setAiFastError(null);
     },
-    onError: (error: Error) => setAiCountError(error.message),
+    onError: (error: Error) => setAiFastError(error.message),
+  });
+
+  const itemAiFinalMutation = useMutation({
+    mutationFn: (file: File) => countItemFromImage(params.id, file, { provider: "count_ml" }),
+    onSuccess: (result) => {
+      setAiFinalSuggestion(result as AiCountRun);
+      setAiFinalError(null);
+      setStatusMessage("Finaler KI-Zählvorschlag erstellt.");
+    },
+    onError: (error: Error) => setAiFinalError(error.message),
   });
 
   const applyAiCountMutation = useMutation({
     mutationFn: (runId: string) => applyItemAiCountRun(params.id, runId),
     onSuccess: async (result) => {
-      setAiCountError(null);
+      setAiApplyError(null);
       setStatusMessage(result.message || "KI-Zählvorschlag übernommen.");
       await invalidate();
     },
-    onError: (error: Error) => setAiCountError(error.message),
+    onError: (error: Error) => setAiApplyError(error.message),
   });
 
   const reservationTargetQuery = reservationDraft.target_label.trim();
@@ -981,7 +993,7 @@ export default function ItemDetailPage() {
       {canEditItem ? (
         <SectionCard
           contentClassName="space-y-4"
-          description="Foto hochladen, KI-Vorschlag prüfen und manuell übernehmen."
+          description="Foto hochladen. Schnellwert kommt aus OpenCV, Finalwert aus Count-ML."
           icon={Camera}
           title="KI-Zählvorschlag per Foto"
         >
@@ -990,27 +1002,44 @@ export default function ItemDetailPage() {
             footer="Kamera oder Galerie, maximal 10 MB."
             label="Foto für KI-Zählung auswählen"
             onFile={(file) => {
-              setAiCountError(null);
-              itemAiCountMutation.mutate(file);
+              setAiFastSuggestion(null);
+              setAiFinalSuggestion(null);
+              setAiFastError(null);
+              setAiFinalError(null);
+              setAiApplyError(null);
+              itemAiFastMutation.mutate(file);
+              itemAiFinalMutation.mutate(file);
             }}
           />
-          {aiCountSuggestion ? (
+          {itemAiFastMutation.isPending ? <p className="text-sm text-ink/70">Schnellwert wird berechnet...</p> : null}
+          {aiFastSuggestion ? (
             <div className="rounded-2xl border border-border/70 bg-surface-strong/55 px-4 py-4">
-              <p className="text-sm text-ink/70">Status: {aiCountSuggestion.status}</p>
-              <p className="mt-1 text-base font-semibold text-ink">Erkannte Anzahl: {aiCountSuggestion.result_count ?? "-"}</p>
-              <p className="mt-1 text-sm text-ink/70">Confidence: {aiCountSuggestion.confidence ?? "-"}</p>
+              <p className="text-sm text-ink/70">Fast (OpenCV)</p>
+              <p className="mt-1 text-base font-semibold text-ink">Erkannte Anzahl: {aiFastSuggestion.result_count ?? "-"}</p>
+              <p className="mt-1 text-sm text-ink/70">Confidence: {aiFastSuggestion.confidence ?? "-"}</p>
+            </div>
+          ) : null}
+          {aiFastError ? <p className="rounded-2xl border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger">{aiFastError}</p> : null}
+          {itemAiFinalMutation.isPending ? <p className="text-sm text-ink/70">Finalwert wird berechnet...</p> : null}
+          {aiFinalSuggestion ? (
+            <div className="rounded-2xl border border-border/70 bg-surface-strong/55 px-4 py-4">
+              <p className="text-sm text-ink/70">Final (Count-ML)</p>
+              <p className="mt-1 text-base font-semibold text-ink">Erkannte Anzahl: {aiFinalSuggestion.result_count ?? "-"}</p>
+              <p className="mt-1 text-sm text-ink/70">Confidence: {aiFinalSuggestion.confidence ?? "-"}</p>
+              <p className="mt-1 text-sm text-ink/70">Model: {aiFinalSuggestion.model_version ?? "-"}</p>
+              <p className="mt-1 text-sm text-ink/70">Trained: {aiFinalSuggestion.trained_at ?? "-"}</p>
               <button
                 className="mt-4 rounded-2xl bg-accent px-4 py-3 text-sm font-medium text-[color:var(--app-accent-contrast)] disabled:opacity-50"
                 disabled={
                   applyAiCountMutation.isPending ||
-                  itemAiCountMutation.isPending ||
-                  aiCountSuggestion.status !== "COMPLETED" ||
-                  aiCountSuggestion.result_count === null ||
-                  aiCountSuggestion.result_count === undefined
+                  itemAiFinalMutation.isPending ||
+                  aiFinalSuggestion.status !== "COMPLETED" ||
+                  aiFinalSuggestion.result_count === null ||
+                  aiFinalSuggestion.result_count === undefined
                 }
                 onClick={() => {
-                  if (aiCountSuggestion.id) {
-                    applyAiCountMutation.mutate(aiCountSuggestion.id);
+                  if (aiFinalSuggestion.id) {
+                    applyAiCountMutation.mutate(aiFinalSuggestion.id);
                   }
                 }}
                 type="button"
@@ -1019,7 +1048,8 @@ export default function ItemDetailPage() {
               </button>
             </div>
           ) : null}
-          {aiCountError ? <p className="rounded-2xl border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger">{aiCountError}</p> : null}
+          {aiFinalError ? <p className="rounded-2xl border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger">{aiFinalError}</p> : null}
+          {aiApplyError ? <p className="rounded-2xl border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger">{aiApplyError}</p> : null}
         </SectionCard>
       ) : null}
       <ItemHistory entries={historyEntries} isLoading={isHistoryLoading} />
