@@ -38,9 +38,6 @@ vi.mock("@/features/backups/hooks", () => ({
       },
     ],
   }),
-  useAdminRestoreRun: () => ({
-    data: null,
-  }),
 }));
 
 test("Admin backups page renders snapshot list and actions", () => {
@@ -56,5 +53,7 @@ test("Admin backups page renders snapshot list and actions", () => {
   expect(screen.getByText("Server-Backups")).toBeInTheDocument();
   expect(screen.getByText(/snapshot-1/i)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /Backup jetzt erstellen/i })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: /Restore/i })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /Download/i })).toBeInTheDocument();
+  expect(screen.getByText("docs/backup-restore.md")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Restore/i })).not.toBeInTheDocument();
 });

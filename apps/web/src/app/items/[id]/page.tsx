@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Boxes, Camera, Check, ChevronLeft, ChevronRight, ClipboardCheck, Package, PackagePlus, ShieldCheck, Warehouse, X, ZoomIn, ZoomOut } from "lucide-react";
+import { AlertTriangle, Boxes, Camera, Check, ClipboardCheck, Package, PackagePlus, ShieldCheck, Warehouse, X } from "lucide-react";
 import { useParams } from "next/navigation";
 
 import { buildAttributeValueState, CustomFieldsPanel } from "@/components/items/custom-fields-panel";
@@ -30,6 +30,7 @@ import {
   uploadItemImages
 } from "@/features/items/api";
 import { useItem, useItemHistory, useMeta } from "@/features/items/hooks";
+import { ItemImageDialog } from "@/features/items/item-image-dialog";
 import type { ItemDetail } from "@/features/items/types";
 import type { AiCountRun } from "@/features/ai/types";
 import { ITEM_IMAGE_MAX_COUNT, ITEM_IMAGE_MAX_FILE_SIZE_MB, validateItemImageFiles } from "@/features/items/upload-validation";
@@ -1094,72 +1095,15 @@ export default function ItemDetailPage() {
       ) : null}
       <ItemHistory entries={historyEntries} isLoading={isHistoryLoading} />
       {isLightboxOpen && primaryImageUrl ? (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-ink/82 p-4 backdrop-blur-sm" onClick={() => setIsLightboxOpen(false)} role="dialog">
-          <div className="flex min-h-[calc(100vh-2rem)] items-center justify-center">
-          <div
-            className="relative my-6 flex w-full max-w-6xl flex-col rounded-[28px] border border-border bg-surface p-4 shadow-panel"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <button
-                  className="rounded-full border border-border bg-surface-strong p-2 text-ink"
-                  onClick={handlePrevImage}
-                  type="button"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <button
-                  className="rounded-full border border-border bg-surface-strong p-2 text-ink"
-                  onClick={handleNextImage}
-                  type="button"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  className="rounded-full border border-border bg-surface-strong p-2 text-ink disabled:opacity-40"
-                  disabled={lightboxZoom <= 1}
-                  onClick={() => setLightboxZoom((current) => Math.max(1, current - 0.25))}
-                  type="button"
-                >
-                  <ZoomOut className="h-4 w-4" />
-                </button>
-                <button
-                  className="rounded-full border border-border bg-surface-strong p-2 text-ink disabled:opacity-40"
-                  disabled={lightboxZoom >= 3}
-                  onClick={() => setLightboxZoom((current) => Math.min(3, current + 0.25))}
-                  type="button"
-                >
-                  <ZoomIn className="h-4 w-4" />
-                </button>
-                <button
-                  className="rounded-full border border-border bg-surface-strong p-2 text-ink"
-                  onClick={() => setIsLightboxOpen(false)}
-                  type="button"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-            <div className="relative overflow-hidden rounded-[24px] border border-border/70 bg-surface-strong/70">
-              <div className="relative max-h-[72vh] w-full overflow-auto">
-                <div className="relative min-h-[58vh] w-full" style={{ transform: `scale(${lightboxZoom})`, transformOrigin: "center center" }}>
-                  <Image
-                    alt={primaryImage?.original_name ?? data.name}
-                    className="object-contain"
-                    fill
-                    sizes="90vw"
-                    src={primaryImageUrl}
-                    unoptimized
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-          </div>
-        </div>
+        <ItemImageDialog
+          alt={primaryImage?.original_name ?? data.name}
+          onClose={() => setIsLightboxOpen(false)}
+          onNext={handleNextImage}
+          onPrevious={handlePrevImage}
+          onZoomChange={setLightboxZoom}
+          src={primaryImageUrl}
+          zoom={lightboxZoom}
+        />
       ) : null}
       <AnchoredErrorNotice message={errorMessage} />
     </div>

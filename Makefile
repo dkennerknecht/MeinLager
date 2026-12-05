@@ -1,4 +1,4 @@
-PYTHON_API := $(if $(wildcard .venv-api/bin/python),.venv-api/bin/python,python3)
+PYTHON_API ?= $(if $(wildcard apps/api/.venv/bin/python),apps/api/.venv/bin/python,$(if $(wildcard .venv-api/bin/python),.venv-api/bin/python,python3))
 EDGE_ENV_FILE := $(if $(wildcard infra/edge/.env),--env-file infra/edge/.env,)
 
 up:
@@ -50,13 +50,21 @@ migrate-bind-mounts:
 	./infra/scripts/migrate_named_volumes_to_bind_mounts.sh
 
 test-api:
-	docker compose run --rm api pytest
+	cd apps/api && uv run --locked python -m pytest
 
 test-web:
-	docker compose run --rm web npm test
+	npm test --workspace=meinlager-web
 
 lint:
-	docker compose run --rm api python -m compileall app && docker compose run --rm web npm run lint
+	cd apps/api && uv run --locked python -m compileall -q app
+	npm run lint --workspace=meinlager-web
+
+.PHONY: api-types check-api-types
+api-types:
+	PYTHON_API=$(PYTHON_API) bash infra/scripts/api_types.sh
+
+check-api-types:
+	PYTHON_API=$(PYTHON_API) bash infra/scripts/api_types.sh --check
 
 ml-install:
 	$(PYTHON_API) -m pip install -r apps/api/ml/requirements.txt

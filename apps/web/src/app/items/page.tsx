@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useDeferredValue, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, PackageOpen, Pencil, Search, SlidersHorizontal, Trash2 } from "lucide-react";
 
@@ -16,15 +16,27 @@ import { useSession } from "@/components/ui/session-provider";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Toolbar } from "@/components/ui/toolbar";
 import { bulkDeleteItems, bulkUpdateItems } from "@/features/items/api";
-import { useItems, useMeta } from "@/features/items/hooks";
+import { useItemPage, useMeta } from "@/features/items/hooks";
+import type { ItemQuickFilter } from "@/features/items/types";
 import { getNamedIcon } from "@/lib/icon-registry";
 import { getApiUrl } from "@/lib/env";
 import { canCreateItems, isAdmin } from "@/lib/roles";
+
+const PAGE_SIZE = 50;
+const quickFilters = new Map<ItemQuickFilter, string>([
+  ["low-stock", "Low Stock"],
+  ["missing-attributes", "Pflichtattribute fehlen"],
+  ["reserved", "Reserviert"],
+  ["incoming", "Eingehend"]
+]);
 
 export default function ItemsPage() {
   const queryClient = useQueryClient();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const filterParam = searchParams.get("filter") as ItemQuickFilter | null;
+  const quickFilter = filterParam && quickFilters.has(filterParam) ? filterParam : undefined;
+  const quickFilterLabel = quickFilter ? quickFilters.get(quickFilter) : undefined;
   const { session } = useSession();
   const [search, setSearch] = useState("");
   const [categoryId, setCategoryId] = useState("");
@@ -37,22 +49,24 @@ export default function ItemsPage() {
   const [bulkItemTypeId, setBulkItemTypeId] = useState("");
   const [bulkUnit, setBulkUnit] = useState("");
   const [bulkMinimumStock, setBulkMinimumStock] = useState("");
-  const deferredSearch = useDeferredValue(search);
-  const { data, isLoading, error } = useItems({ q: deferredSearch, category_id: categoryId || undefined, limit: 100 });
+  const [pagination, setPagination] = useState({ filter: quickFilter, offset: 0 });
+  const offset = pagination.filter === quickFilter ? pagination.offset : 0;
+  const goToOffset = (nextOffset: number) => setPagination({ filter: quickFilter, offset: nextOffset });
+  const { data, isLoading, error, refetch } = useItemPage({
+    q: search.trim() || undefined,
+    category_id: categoryId || undefined,
+    filter: quickFilter,
+    limit: PAGE_SIZE,
+    offset
+  });
+  const result = error ? undefined : data;
+  const lastOffset = result ? Math.max(0, Math.ceil(result.total / PAGE_SIZE) - 1) * PAGE_SIZE : offset;
+  if (pagination.filter !== quickFilter || offset > lastOffset) {
+    goToOffset(Math.min(offset, lastOffset));
+  }
   const { data: meta } = useMeta();
   const canWriteItems = canCreateItems(session);
   const canDelete = isAdmin(session);
-  const quickFilter = searchParams.get("filter") ?? "";
-  const quickFilterLabel =
-    quickFilter === "low-stock"
-      ? "Low Stock"
-      : quickFilter === "missing-attributes"
-        ? "Pflichtattribute fehlen"
-        : quickFilter === "reserved"
-          ? "Reserviert"
-          : quickFilter === "incoming"
-            ? "Eingehend"
-            : "";
   const categoriesById = useMemo(
     () => Object.fromEntries((meta?.categories ?? []).map((category) => [category.id, category])),
     [meta?.categories]
@@ -61,22 +75,7 @@ export default function ItemsPage() {
     () => Object.fromEntries((meta?.item_types ?? []).map((itemType) => [itemType.id, itemType])),
     [meta?.item_types]
   );
-  const visibleItems = useMemo(() => {
-    const items = data ?? [];
-    if (quickFilter === "low-stock") {
-      return items.filter((item) => item.minimum_stock !== null && item.minimum_stock !== undefined && item.current_stock <= item.minimum_stock);
-    }
-    if (quickFilter === "missing-attributes") {
-      return items.filter((item) => (item.missing_required_attributes?.length ?? 0) > 0);
-    }
-    if (quickFilter === "reserved") {
-      return items.filter((item) => item.reserved_stock > 0);
-    }
-    if (quickFilter === "incoming") {
-      return items.filter((item) => item.status === "INCOMING");
-    }
-    return items;
-  }, [data, quickFilter]);
+  const visibleItems = result?.items ?? [];
   const allVisibleSelected = visibleItems.length ? visibleItems.every((item) => selectedIds.includes(item.id)) : false;
 
   const refreshItems = async () => {
@@ -172,7 +171,7 @@ export default function ItemsPage() {
         title="Artikel"
         subtitle="Workbench"
         description="Suche, Bestand, Warnmarker und schnelle Navigation auf Detailseiten."
-        meta={[`${visibleItems.length} Treffer`, ...(quickFilterLabel ? [`Filter ${quickFilterLabel}`] : [])]}
+        meta={[...(result ? [`${result.total} Treffer`] : []), ...(quickFilterLabel ? [`Filter ${quickFilterLabel}`] : [])]}
         action={canWriteItems ? (
           <Link className="rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-accent-contrast shadow-sm" href="/items/new">
             Neuer Artikel
@@ -183,7 +182,7 @@ export default function ItemsPage() {
       <Toolbar>
         {canWriteItems ? (
           <label className="flex items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 text-sm text-ink">
-            <input checked={allVisibleSelected} onChange={toggleSelectAllVisible} type="checkbox" />
+            <input checked={allVisibleSelected} disabled={!visibleItems.length} onChange={toggleSelectAllVisible} type="checkbox" />
             Alle sichtbaren auswählen
           </label>
         ) : null}
@@ -191,7 +190,10 @@ export default function ItemsPage() {
           <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/45" />
           <input
             className="w-full rounded-xl border border-border bg-surface px-11 py-3 text-sm text-ink outline-hidden transition focus:border-accent/45 focus:bg-surface-strong"
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              goToOffset(0);
+            }}
             placeholder="Artikel oder Hersteller suchen"
             value={search}
           />
@@ -200,7 +202,10 @@ export default function ItemsPage() {
           <span className="sr-only">Kategorie filtern</span>
           <select
             className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm text-ink outline-hidden transition focus:border-accent/45 focus:bg-surface-strong"
-            onChange={(event) => setCategoryId(event.target.value)}
+            onChange={(event) => {
+              setCategoryId(event.target.value);
+              goToOffset(0);
+            }}
             value={categoryId}
           >
             <option value="">Alle Kategorien</option>
@@ -213,16 +218,24 @@ export default function ItemsPage() {
         </label>
         <div className="flex items-center gap-2 text-sm text-ink/65">
           <SlidersHorizontal className="h-4 w-4" />
-          {categoryId ? "Gefiltert nach Kategorie" : "Alle Kategorien"}
+          <label>
+            <span className="sr-only">Schnellfilter</span>
+            <select
+              className="rounded-xl border border-border bg-surface px-4 py-3 text-sm text-ink"
+              onChange={(event) => router.push(event.target.value ? `/items?filter=${event.target.value}` : "/items")}
+              value={quickFilter ?? ""}
+            >
+              <option value="">Alle Schnellfilter</option>
+              {Array.from(quickFilters, ([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
         </div>
-        {quickFilterLabel ? (
-          <Link className="rounded-xl border border-border bg-surface px-3 py-2 text-sm font-medium text-ink transition hover:border-accent/45 hover:text-accent" href="/items">
-            Filter zurücksetzen: {quickFilterLabel}
-          </Link>
-        ) : null}
         {canWriteItems && selectedIds.length ? (
           <div className="flex flex-wrap items-center gap-2 md:ml-auto">
             <StatusPill tone="accent">{selectedIds.length} ausgewählt</StatusPill>
+            <Button className="bg-surface-strong text-ink hover:bg-surface" onClick={() => setSelectedIds([])} type="button">
+              Auswahl leeren
+            </Button>
             <Button className="bg-surface-strong text-ink hover:bg-surface" onClick={() => setShowBulkEdit((current) => !current)} type="button">
               <Pencil className="h-4 w-4" />
               Sammeländerung
@@ -302,9 +315,14 @@ export default function ItemsPage() {
           </div>
         </SectionCard>
       ) : null}
-      {isLoading ? <p>Lade Artikel...</p> : null}
-      {error ? <p className="text-sm text-danger">Fehler beim Laden der Artikel.</p> : null}
-      {!isLoading && !error && (!visibleItems.length) ? (
+      {isLoading ? <p role="status">Lade Artikel...</p> : null}
+      {error ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-sm text-danger" role="alert">Fehler beim Laden der Artikel.</p>
+          <Button onClick={() => void refetch()} type="button">Erneut versuchen</Button>
+        </div>
+      ) : null}
+      {result?.total === 0 ? (
         <EmptyState
           action={
             canWriteItems ? (
@@ -313,9 +331,20 @@ export default function ItemsPage() {
               </Link>
             ) : null
           }
-          title={quickFilterLabel ? "Keine passenden Artikel" : "Keine Artikel vorhanden"}
-          description={quickFilterLabel ? "Der aktive Filter hat aktuell keine Treffer." : "Lege einen Artikel an oder importiere Daten per CSV."}
+          title={quickFilter || categoryId || search.trim() ? "Keine passenden Artikel" : "Keine Artikel vorhanden"}
+          description={quickFilter || categoryId || search.trim() ? "Die aktuelle Suche hat keine Treffer." : "Lege einen Artikel an oder importiere Daten per CSV."}
         />
+      ) : null}
+      {result && result.total > PAGE_SIZE ? (
+        <nav aria-label="Artikelseiten" className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-ink/68">
+            {offset + 1}–{offset + visibleItems.length} von {result.total} Artikeln
+          </p>
+          <div className="flex gap-2">
+            <Button disabled={offset === 0} onClick={() => goToOffset(offset - PAGE_SIZE)} type="button">Zurück</Button>
+            <Button disabled={offset >= lastOffset} onClick={() => goToOffset(offset + PAGE_SIZE)} type="button">Weiter</Button>
+          </div>
+        </nav>
       ) : null}
       {visibleItems.length ? (
         <SectionCard description="Jeder Eintrag zeigt Bestand, Lagerpfad und mögliche Warnungen auf einen Blick." icon={PackageOpen} title="Artikelliste">

@@ -31,8 +31,3 @@ class RestoreRunResponse(BaseModel):
     completed_at: datetime | None = None
     triggered_by_user_id: str | None = None
     error_message: str | None = None
-
-
-class StartRestoreResponse(BaseModel):
-    restore_run: RestoreRunResponse
-

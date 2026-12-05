@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from decimal import Decimal
 from enum import StrEnum
 from typing import Optional
 
@@ -26,7 +27,7 @@ class Reservation(ModelBase, TimestampMixin):
     __tablename__ = "reservations"
 
     item_id: Mapped[str] = mapped_column(ForeignKey("items.id", ondelete="CASCADE"), index=True)
-    quantity: Mapped[float] = mapped_column(Numeric(14, 3))
+    quantity: Mapped[Decimal] = mapped_column(Numeric(14, 3))
     target_type: Mapped[Optional[ReservationTargetType]] = mapped_column(
         Enum(ReservationTargetType, name="reservation_target_type"), nullable=True
     )

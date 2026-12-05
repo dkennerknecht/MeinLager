@@ -2,13 +2,22 @@
 
 import { useQuery } from "@tanstack/react-query";
 
-import { fetchItem, fetchItemHistory, fetchItems, fetchManufacturerSuggestions, fetchMeta } from "@/features/items/api";
+import { fetchItem, fetchItemDashboardSummary, fetchItemHistory, fetchItemPage, fetchItems, fetchManufacturerSuggestions, fetchMeta } from "@/features/items/api";
+import type { ItemListParams, ItemQuickFilter } from "@/features/items/types";
 
 export function useItems(
-  params?: { q?: string; category_id?: string; manufacturer?: string; limit?: number; offset?: number },
+  params?: ItemListParams,
   options?: { enabled?: boolean }
 ) {
   return useQuery({ queryKey: ["items", params ?? {}], queryFn: () => fetchItems(params), enabled: options?.enabled ?? true });
+}
+
+export function useItemPage(params: ItemListParams & { filter?: ItemQuickFilter }) {
+  return useQuery({ queryKey: ["items", "page", params], queryFn: ({ signal }) => fetchItemPage(params, signal) });
+}
+
+export function useItemDashboardSummary() {
+  return useQuery({ queryKey: ["items", "dashboard-summary"], queryFn: ({ signal }) => fetchItemDashboardSummary(signal) });
 }
 
 export function useItem(id: string) {

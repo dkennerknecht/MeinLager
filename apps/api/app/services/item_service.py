@@ -1,20 +1,33 @@
+from collections import defaultdict
+from dataclasses import dataclass
 from decimal import Decimal
 
 from sqlalchemy import select
-from sqlalchemy.orm import selectinload
 from sqlalchemy.orm import Session
 
 from app.core.errors import api_error
 from app.models.category import Category, ItemType
 from app.models.import_export import CatalogNormalizationMode, SuggestionCatalog, SuggestionCatalogValue
 from app.models.item import Item
+from app.models.media import ItemImage
 from app.models.storage import ItemStorageAssignment, StorageBin, StorageDrawer, StorageLocation, StorageShelf
 from app.models.user import User
 from app.repositories.item_repository import ItemRepository
+from app.schemas.items import ItemQuickFilter
 from app.services.audit_service import AuditService
 from app.services.reservation_service import ReservationService
 from app.services.stock_service import StockService
 from app.services.technical_field_service import TechnicalFieldService
+
+
+@dataclass
+class ItemListEntry:
+    item: Item
+    title_image: ItemImage | None
+    assignment: ItemStorageAssignment | None
+    current: Decimal
+    reserved: Decimal
+    missing: list[str]
 
 
 class ItemService:
@@ -33,15 +46,57 @@ class ItemService:
         limit: int = 50,
         offset: int = 0,
     ) -> list[Item]:
-        stmt = select(Item).options(selectinload(Item.images))
-        if q:
-            stmt = stmt.where(Item.name.ilike(f"%{q}%"))
-        if category_id:
-            stmt = stmt.where(Item.category_id == category_id)
-        if manufacturer:
-            stmt = stmt.where(Item.manufacturer.ilike(f"%{manufacturer}%"))
-        stmt = stmt.offset(offset).limit(limit)
-        return list(self.db.scalars(stmt).all())
+        return self.repo.list_matches(self.repo.matching_items(q, category_id, manufacturer, None), limit, offset)
+
+    def list_item_page(
+        self, q: str | None, category_id: str | None, manufacturer: str | None,
+        quick_filter: ItemQuickFilter | None, limit: int, offset: int,
+    ) -> tuple[list[ItemListEntry], int]:
+        matches = self.repo.matching_items(q, category_id, manufacturer, quick_filter)
+        total = self.repo.count_matches(matches)
+        items = self.repo.list_matches(matches, limit, offset) if offset < total else []
+        return self.describe_items(items), total
+
+    def dashboard_summary(self) -> dict:
+        totals = self.repo.dashboard_totals_by_unit()
+        return {
+            "item_count": sum(row.item_count for row in totals),
+            "low_stock_count": sum(row.low_stock_count for row in totals),
+            "missing_attributes_count": sum(row.missing_attributes_count for row in totals),
+            "stock_by_unit": [
+                {"unit": row.unit, "current_stock": row.current_stock, "reserved_stock": row.reserved_stock}
+                for row in totals
+            ],
+        }
+
+    def recent_items(self, limit: int = 3) -> list[ItemListEntry]:
+        return self.describe_items(self.repo.recent_items(limit))
+
+    def describe_items(self, items: list[Item]) -> list[ItemListEntry]:
+        if not items:
+            return []
+        item_ids = [item.id for item in items]
+        current, reserved = self.repo.stock_by_item(item_ids)
+        assignments = self.repo.assignments_by_item(item_ids)
+        seen_keys: dict[str, set[str]] = defaultdict(set)
+        missing_keys: dict[str, list[str]] = defaultdict(list)
+        for item_id, key, missing in self.repo.attribute_status_for_items(item_ids):
+            if key in seen_keys[item_id]:
+                raise api_error(409, "ATTRIBUTE_KEY_CONFLICT", f"Duplicate attribute key '{key}' in resolved sets.")
+            seen_keys[item_id].add(key)
+            if missing:
+                missing_keys[item_id].append(key)
+        return [
+            ItemListEntry(
+                item=item,
+                title_image=min(item.images, key=lambda image: (image.position, image.created_at, image.id), default=None),
+                assignment=assignments.get(item.id),
+                current=current.get(item.id, Decimal(0)),
+                reserved=reserved.get(item.id, Decimal(0)),
+                missing=missing_keys[item.id],
+            )
+            for item in items
+        ]
 
     def create_item(self, payload: dict, actor_user: User | None = None) -> Item:
         self._validate_references(payload)
@@ -227,16 +282,22 @@ class ItemService:
         if bin_id and not bin_entry:
             raise api_error(404, "STORAGE_BIN_NOT_FOUND", "Bin not found.")
 
-        if location and shelf and shelf.location_id != location.id:
-            raise api_error(400, "STORAGE_PATH_INVALID", "Shelf does not belong to the selected location.")
-        if drawer and shelf and drawer.shelf_id != shelf.id:
-            raise api_error(400, "STORAGE_PATH_INVALID", "Drawer does not belong to the selected shelf.")
-        if drawer and location and drawer.shelf and drawer.shelf.location_id != location.id:
-            raise api_error(400, "STORAGE_PATH_INVALID", "Drawer does not belong to the selected location.")
-        if bin_entry and drawer and bin_entry.drawer_id and bin_entry.drawer_id != drawer.id:
-            raise api_error(400, "STORAGE_PATH_INVALID", "Bin does not belong to the selected drawer.")
-        if bin_entry and shelf and bin_entry.shelf_id and bin_entry.shelf_id != shelf.id:
-            raise api_error(400, "STORAGE_PATH_INVALID", "Bin does not belong to the selected shelf.")
+        if not (bin_entry or drawer or shelf):
+            return
+
+        # A drawer owns its bins even when a legacy row has no redundant shelf_id.
+        effective_drawer = bin_entry.drawer if bin_entry else drawer
+        if effective_drawer:
+            effective_shelf = effective_drawer.shelf
+        else:
+            effective_shelf = bin_entry.shelf if bin_entry else shelf
+        ancestors = (
+            (drawer_id, effective_drawer.id if effective_drawer else None),
+            (shelf_id, effective_shelf.id if effective_shelf else None),
+            (location_id, effective_shelf.location_id if effective_shelf else None),
+        )
+        if any(supplied and supplied != effective for supplied, effective in ancestors):
+            raise api_error(400, "STORAGE_PATH_INVALID", "Selected storage references do not belong to the same path.")
 
     def _validate_unit(self, unit: str) -> None:
         catalog = self.db.scalar(select(SuggestionCatalog).where(SuggestionCatalog.key == "units"))

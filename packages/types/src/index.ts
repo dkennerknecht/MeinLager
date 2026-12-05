@@ -1,23 +1,17 @@
+import type { components } from "./generated-api";
+
+type Schemas = components["schemas"];
+export type ApiSchema<Name extends keyof Schemas> = Schemas[Name];
+
 export type RoleName = "ADMINISTRATOR" | "EDITOR" | "VIEWER";
 export type ThemeMode = "LIGHT" | "DARK" | "SYSTEM";
 export type ThemePlate = "DEFAULT" | "RED" | "ORANGE" | "YELLOW" | "GREEN" | "LILLA";
 
-export type UserDto = {
-  id: string;
-  email: string;
-  is_active: boolean;
-  must_change_password: boolean;
-};
+export type UserDto = Schemas["UserResponse"];
 
-export type RoleDto = {
-  id: string;
-  name: RoleName;
-};
+export type RoleDto = Omit<Schemas["RoleResponse"], "name"> & { name: RoleName };
 
-export type SessionDto = {
-  user: UserDto;
-  roles: RoleDto[];
-};
+export type SessionDto = Omit<Schemas["SessionResponse"], "roles"> & { roles: RoleDto[] };
 
 export type UserSettingsDto = {
   theme_mode: ThemeMode;

@@ -11,24 +11,41 @@ import { SectionCard } from "@/components/ui/section-card";
 import { useSession } from "@/components/ui/session-provider";
 import { StatCard } from "@/components/ui/stat-card";
 import { StatusPill } from "@/components/ui/status-pill";
-import { useItems } from "@/features/items/hooks";
+import { useItemDashboardSummary } from "@/features/items/hooks";
+import type { ItemDashboardSummary } from "@/features/items/types";
 import { useInventorySessions } from "@/features/inventory/hooks";
 import { getApiUrl } from "@/lib/env";
 import { canCreateItems, isAdmin } from "@/lib/roles";
 
+function unitAmounts(
+  units: ItemDashboardSummary["stock_by_unit"],
+  field: "current_stock" | "reserved_stock",
+  formatter: Intl.NumberFormat
+) {
+  const amounts = units.filter((entry) => entry[field] !== 0);
+  if (!amounts.length) return 0;
+  return (
+    <span className="inline-flex flex-wrap gap-x-3">
+      {amounts.map((entry) => (
+        <span className="whitespace-nowrap" key={entry.unit}>{formatter.format(entry[field])} {entry.unit}</span>
+      ))}
+    </span>
+  );
+}
+
 export default function HomePage() {
-  const { t } = useI18n();
+  const { t, resolvedLocale } = useI18n();
   const { session } = useSession();
-  const { data } = useItems({ limit: 8 });
-  const { data: sessions } = useInventorySessions();
+  const itemsQuery = useItemDashboardSummary();
+  const inventoryQuery = useInventorySessions();
+  const summary = itemsQuery.isError ? undefined : itemsQuery.data;
+  const sessions = inventoryQuery.isError ? undefined : inventoryQuery.data;
   const canWriteItems = canCreateItems(session);
   const canAccessAdmin = isAdmin(session);
-  const recent = data?.slice(0, 3) ?? [];
-  const lowStock = (data ?? []).filter((item) => item.minimum_stock !== null && item.minimum_stock !== undefined && item.current_stock <= item.minimum_stock);
-  const itemsWithMissingAttributes = (data ?? []).filter((item) => (item.missing_required_attributes?.length ?? 0) > 0);
-  const openSessions = (sessions ?? []).filter((session) => session.status !== "FINALIZED" && session.status !== "CANCELLED");
-  const reservedUnits = (data ?? []).reduce((sum, item) => sum + (item.reserved_stock ?? 0), 0);
-  const totalStock = (data ?? []).reduce((sum, item) => sum + (item.current_stock ?? 0), 0);
+  const openSessions = sessions?.filter((entry) => entry.status === "DRAFT" || entry.status === "REVIEW");
+  const itemState = itemsQuery.isError ? "Nicht verfügbar" : "Lädt …";
+  const inventoryState = inventoryQuery.isError ? "Nicht verfügbar" : "Lädt …";
+  const numberFormat = new Intl.NumberFormat(resolvedLocale, { maximumFractionDigits: 3 });
 
   return (
     <div className="space-y-8">
@@ -36,7 +53,7 @@ export default function HomePage() {
         title={t("home.title")}
         subtitle={t("home.subtitle")}
         description={t("home.description")}
-        meta={[`${data?.length ?? 0} Artikel`, `${openSessions.length} offene Inventuren`]}
+        meta={[...(summary ? [`${summary.item_count} Artikel`] : []), ...(openSessions ? [`${openSessions.length} offene Inventuren`] : [])]}
         action={
           <div className="flex flex-wrap gap-3">
             {canWriteItems ? (
@@ -53,11 +70,23 @@ export default function HomePage() {
           </div>
         }
       />
+      {itemsQuery.isError ? (
+        <div className="flex flex-wrap items-center gap-3 text-sm text-danger">
+          <p role="alert">Die Artikelübersicht konnte nicht geladen werden.</p>
+          <button className="underline" onClick={() => void itemsQuery.refetch()} type="button">Artikelübersicht erneut laden</button>
+        </div>
+      ) : null}
+      {inventoryQuery.isError ? (
+        <div className="flex flex-wrap items-center gap-3 text-sm text-danger">
+          <p role="alert">Die Inventuren konnten nicht geladen werden.</p>
+          <button className="underline" onClick={() => void inventoryQuery.refetch()} type="button">Inventuren erneut laden</button>
+        </div>
+      ) : null}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <StatCard href="/items" hint="Gesamtzahl der aktuell gepflegten Artikel." icon={PackageOpen} label={t("home.items")} tone="accent" value={data?.length ?? 0} />
-        <StatCard href="/items" hint="Summierter physischer Bestand aus allen Bestandsbewegungen." icon={Warehouse} label={t("home.stock")} value={totalStock.toFixed(0)} />
-        <StatCard href="/items?filter=reserved" hint="Aktuell reservierte Menge, die den verfügbaren Bestand reduziert." icon={ShieldCheck} label={t("home.reservations")} value={reservedUnits.toFixed(0)} />
-        <StatCard href="/inventory" hint="Inventuren in Draft oder Review." icon={ClipboardList} label={t("home.openInventories")} tone={openSessions.length ? "warning" : "default"} value={openSessions.length} />
+        <StatCard href="/items" hint="Gesamtzahl der aktuell gepflegten Artikel." icon={PackageOpen} label={t("home.items")} tone="accent" value={summary?.item_count ?? itemState} />
+        <StatCard href="/items" hint="Physischer Bestand aus allen Bestandsbewegungen, je Einheit." icon={Warehouse} label={t("home.stock")} value={summary ? unitAmounts(summary.stock_by_unit, "current_stock", numberFormat) : itemState} />
+        <StatCard href="/items?filter=reserved" hint="Aktuell reservierte Menge je Einheit." icon={ShieldCheck} label={t("home.reservations")} value={summary ? unitAmounts(summary.stock_by_unit, "reserved_stock", numberFormat) : itemState} />
+        <StatCard href="/inventory" hint="Inventuren in Draft oder Review." icon={ClipboardList} label={t("home.openInventories")} tone={openSessions?.length ? "warning" : "default"} value={openSessions?.length ?? inventoryState} />
       </div>
       <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
         <SectionCard
@@ -100,10 +129,10 @@ export default function HomePage() {
               href="/items?filter=low-stock"
             >
               <DataRow
-                action={<StatusPill tone={lowStock.length ? "warning" : "success"}>{lowStock.length ? "Prüfen" : "Stabil"}</StatusPill>}
+                action={summary ? <StatusPill tone={summary.low_stock_count ? "warning" : "success"}>{summary.low_stock_count ? "Prüfen" : "Stabil"}</StatusPill> : null}
                 description="Artikel mit aktuellem Bestand kleiner oder gleich Mindestbestand."
                 interactive
-                meta={`${lowStock.length} Treffer`}
+                meta={summary ? `${summary.low_stock_count} Treffer` : itemState}
                 title={t("home.lowStock")}
               />
             </Link>
@@ -112,10 +141,10 @@ export default function HomePage() {
               href="/items?filter=missing-attributes"
             >
               <DataRow
-                action={<StatusPill tone={itemsWithMissingAttributes.length ? "warning" : "success"}>{itemsWithMissingAttributes.length ? "Offen" : "Komplett"}</StatusPill>}
+                action={summary ? <StatusPill tone={summary.missing_attributes_count ? "warning" : "success"}>{summary.missing_attributes_count ? "Offen" : "Komplett"}</StatusPill> : null}
                 description="Artikel mit fehlenden Pflichtattributen aus den wirksamen Attribut-Sets."
                 interactive
-                meta={`${itemsWithMissingAttributes.length} Artikel`}
+                meta={summary ? `${summary.missing_attributes_count} Artikel` : itemState}
                 title={t("home.requiredAttributes")}
               />
             </Link>
@@ -124,10 +153,10 @@ export default function HomePage() {
               href="/inventory"
             >
               <DataRow
-                action={<StatusPill tone={openSessions.length ? "accent" : "neutral"}>{openSessions.length ? "Aktiv" : "Keine offenen Inventuren"}</StatusPill>}
+                action={openSessions ? <StatusPill tone={openSessions.length ? "accent" : "neutral"}>{openSessions.length ? "Aktiv" : "Keine offenen Inventuren"}</StatusPill> : null}
                 description="Inventuren, die noch im Entwurf oder in Prüfung stehen."
                 interactive
-                meta={`${openSessions.length} Inventuren`}
+                meta={openSessions ? `${openSessions.length} Inventuren` : inventoryState}
                 title={t("home.inventoryStatus")}
               />
             </Link>
@@ -145,7 +174,9 @@ export default function HomePage() {
           icon={PackageOpen}
           title={t("home.recentItems")}
         >
-          {recent.length === 0 ? (
+          {!summary ? (
+            <p className="text-sm text-ink/68" role={itemsQuery.isError ? undefined : "status"}>{itemsQuery.isError ? "Artikel nicht verfügbar." : "Lade Artikelübersicht …"}</p>
+          ) : summary.recent_items.length === 0 ? (
             <EmptyState
               action={
                 canWriteItems ? (
@@ -159,7 +190,7 @@ export default function HomePage() {
             />
           ) : (
             <div className="space-y-3">
-              {recent.map((item) => (
+              {summary.recent_items.map((item) => (
                 <Link
                   className="block rounded-xl transition hover:ring-2 hover:ring-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                   href={`/items/${item.id}`}
@@ -170,7 +201,7 @@ export default function HomePage() {
                     interactive
                     meta={
                       <div className="flex flex-wrap justify-end gap-2">
-                        {(item.minimum_stock ?? 0) > 0 && item.current_stock <= (item.minimum_stock ?? 0) ? <StatusPill tone="warning">Low Stock</StatusPill> : null}
+                        {item.minimum_stock != null && item.current_stock <= item.minimum_stock ? <StatusPill tone="warning">Low Stock</StatusPill> : null}
                         {(item.missing_required_attributes?.length ?? 0) > 0 ? <StatusPill tone="warning">Attribute fehlen</StatusPill> : null}
                         <StatusPill tone="neutral">{item.available_stock} {t("home.available")}</StatusPill>
                       </div>
@@ -203,7 +234,9 @@ export default function HomePage() {
           icon={ClipboardList}
           title={t("home.inventoryBoard")}
         >
-          {!openSessions.length ? (
+          {!openSessions ? (
+            <p className="text-sm text-ink/68" role={inventoryQuery.isError ? undefined : "status"}>{inventoryQuery.isError ? "Inventuren nicht verfügbar." : "Lade Inventuren …"}</p>
+          ) : !openSessions.length ? (
             <EmptyState description="Es gibt aktuell keine offenen Inventuren." title={t("home.inventoryClean")} />
           ) : (
             <div className="space-y-3">

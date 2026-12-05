@@ -10,11 +10,10 @@ from app.integrations.count_ml_counter import CountMLImageCounter
 from app.integrations.opencv_counter import OpenCVImageCounter
 from app.integrations.openai import OpenAIImageCounter
 from app.models.ai import AiCountRun, AiCountRunStatus
-from app.models.inventory import InventoryRowStatus, InventorySessionStatus
 from app.models.user import User
-from app.repositories.inventory_repository import InventoryRepository
 from app.services.audit_service import AuditService
 from app.services.file_service import ALLOWED_IMAGE_TYPES, FileService
+from app.services.inventory_service import InventoryService
 from app.services.item_service import ItemService
 from app.services.stock_service import StockService
 
@@ -24,7 +23,7 @@ class AiCountService:
         self.db = db
         self.item_service = ItemService(db)
         self.stock_service = StockService(db)
-        self.inventory_repo = InventoryRepository(db)
+        self.inventory_service = InventoryService(db)
         self.audit_service = AuditService(db)
 
     async def count_from_image(
@@ -83,6 +82,7 @@ class AiCountService:
         self._assert_run_ready_for_apply(run)
 
         target_stock = Decimal(str(run.result_count))
+        self.stock_service.lock_items([item_id])
         previous_stock = self.stock_service.get_current_stock(item_id)
         delta = target_stock - previous_stock
         movement = None
@@ -90,14 +90,13 @@ class AiCountService:
         if delta != 0:
             movement = self.stock_service.create_movement(
                 item_id=item_id,
-                quantity=float(delta),
+                quantity=delta,
                 movement_type="CORRECTION",
                 reason="AI_COUNT_APPLY",
                 note=f"KI-Zählung übernommen (Run {run_id})",
                 actor_user=actor_user,
                 commit=False,
             )
-            self.db.flush()
 
         self.audit_service.log_event(
             entity_type="item",
@@ -138,11 +137,7 @@ class AiCountService:
         }
 
     def apply_inventory_row_count_run(self, row_id: str, run_id: str, actor_user: User):
-        row = self.inventory_repo.get_row(row_id)
-        if not row:
-            raise api_error(404, "INVENTORY_ROW_NOT_FOUND", "Inventory row not found.")
-        if row.session.status == InventorySessionStatus.FINALIZED:
-            raise api_error(409, "INVENTORY_SESSION_READONLY", "Finalized inventory rows are readonly.")
+        row = self.inventory_service.get_editable_row(row_id)
 
         run = self._get_run(run_id)
         if str(run.inventory_session_row_id) != row_id:
@@ -153,9 +148,7 @@ class AiCountService:
         previous_counted_stock = row.counted_stock
         previous_status = row.status.value
 
-        row.counted_stock = next_counted_stock
-        row.delta = next_counted_stock - Decimal(str(row.expected_stock)) if row.expected_stock is not None else None
-        row.status = InventoryRowStatus.COUNTED
+        self.inventory_service.set_counted_stock(row, next_counted_stock)
 
         self.audit_service.log_event(
             entity_type="inventory_row",
@@ -175,7 +168,7 @@ class AiCountService:
                     "field": "status",
                     "label": "Status",
                     "before": previous_status,
-                    "after": InventoryRowStatus.COUNTED.value,
+                    "after": row.status.value,
                 },
             ],
             meta={

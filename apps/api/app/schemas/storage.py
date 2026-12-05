@@ -118,6 +118,7 @@ class StorageLocationDetailShelf(BaseModel):
     label: str | None = None
     layout_blocks: list[StorageLayoutBlock] = []
     drawers: list[StorageRef] = []
+    bins: list[StorageBinRef] = []
 
 
 class StorageLocationDetailResponse(BaseModel):

@@ -17,6 +17,7 @@ import { useThemeSettings } from "@/components/ui/theme-provider";
 import { uploadUserAvatar, updatePassword } from "@/features/settings/api";
 import { useUserProfile } from "@/features/settings/hooks";
 import { themeModeOptions, themePaletteOptions, uiLanguageOptions, type ThemeMode, type ThemePalette } from "@/features/settings/types";
+import { getApiUrl } from "@/lib/env";
 import type { UiLanguageMode } from "@/lib/i18n";
 
 export default function SettingsPage() {
@@ -136,7 +137,7 @@ export default function SettingsPage() {
             <div className="flex items-center gap-4 rounded-xl border border-border bg-surface-strong p-4">
               <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border border-border bg-surface">
                 {profile?.avatar_url ? (
-                  <Image alt="Avatar" className="h-full w-full object-cover" height={80} src={`http://localhost:8000${profile.avatar_url}`} unoptimized width={80} />
+                  <Image alt="Avatar" className="h-full w-full object-cover" height={80} src={getApiUrl(profile.avatar_url)} unoptimized width={80} />
                 ) : (
                   <span className="text-2xl font-semibold text-accent">{(profile?.email || "ML").slice(0, 1).toUpperCase()}</span>
                 )}

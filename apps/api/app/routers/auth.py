@@ -1,6 +1,7 @@
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.schemas.auth import LoginRequest, RoleResponse, SessionResponse, UserResponse
@@ -22,17 +23,18 @@ def _session_payload(user) -> SessionResponse:
 
 
 @router.post("/login", response_model=SessionResponse)
-def login(payload: LoginRequest, response: Response, db: Session = Depends(get_db)) -> SessionResponse:
-    user = AuthService(db).login(payload.email, payload.password, response)
+def login(payload: LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)) -> SessionResponse:
+    user = AuthService(db).login(payload.email, payload.password, response, request.cookies.get(settings.session_cookie_name))
     return _session_payload(user)
 
 
 @router.post("/logout")
-def logout(response: Response, db: Session = Depends(get_db)) -> dict:
-    AuthService(db).logout(response)
+def logout(request: Request, response: Response, db: Session = Depends(get_db)) -> dict:
+    AuthService(db).logout(response, request.cookies.get(settings.session_cookie_name))
     return {"ok": True}
 
 
 @router.get("/session", response_model=SessionResponse)
-def session(user=Depends(get_current_user)) -> SessionResponse:
+def session(response: Response, user=Depends(get_current_user)) -> SessionResponse:
+    response.headers["Cache-Control"] = "no-store"
     return _session_payload(user)

@@ -1,4 +1,8 @@
+import os
 from collections.abc import Generator
+from contextlib import chdir
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -6,7 +10,23 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.core.config import settings
+# Settings are cached at first import, before pytest can run any fixtures.
+with TemporaryDirectory() as empty_cwd, chdir(empty_cwd), patch.dict(
+    os.environ,
+    {
+        "DATABASE_URL": "sqlite://",
+        "ENVIRONMENT": "test",
+        "SESSION_SECRET": "not-a-production-secret",
+        **(
+            {"OPENAI_API_KEY": os.environ["OPENAI_API_KEY"]}
+            if os.environ.get("RUN_OPENAI_LIVE_TESTS") == "1" and "OPENAI_API_KEY" in os.environ
+            else {}
+        ),
+    },
+    clear=True,
+):
+    from app.core.config import settings
+
 from app.core.database import Base, get_db
 from app.core.security import hash_password, normalize_email
 from app.main import app
@@ -34,14 +54,16 @@ def override_get_db() -> Generator:
         db.close()
 
 
-app.dependency_overrides[get_db] = override_get_db
-
-
 @pytest.fixture(autouse=True)
-def setup_database(tmp_path):
-    settings.upload_dir = str(tmp_path / "uploads")
-    settings.backup_dir = str(tmp_path / "backups")
-    settings.backup_retention_days = 30
+def setup_database(tmp_path, monkeypatch):
+    upload_dir = tmp_path / "uploads"
+    upload_dir.mkdir()
+    monkeypatch.setattr(settings, "upload_dir", str(upload_dir))
+    monkeypatch.setattr(settings, "attachment_dir", str(tmp_path / "attachments"))
+    monkeypatch.setattr(settings, "backup_dir", str(tmp_path / "backups"))
+    monkeypatch.setattr(settings, "count_ml_model_path", str(tmp_path / "model.pkl"))
+    monkeypatch.setattr(settings, "count_ml_reports_dir", str(tmp_path / "reports"))
+    monkeypatch.setitem(app.dependency_overrides, get_db, override_get_db)
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     db = TestingSessionLocal()

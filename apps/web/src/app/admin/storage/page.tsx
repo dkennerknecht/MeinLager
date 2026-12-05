@@ -24,6 +24,7 @@ import {
   updateShelf
 } from "@/features/storage/api";
 import { useAdminStorageOverview } from "@/features/storage/hooks";
+import { StorageCreatePanel } from "@/features/storage/storage-create-panel";
 import { ApiRequestError } from "@/lib/api";
 
 type AdminStorageOverview = {
@@ -555,54 +556,16 @@ export default function AdminStoragePage() {
       ) : null}
       <AnchoredErrorNotice message={errorMessage} />
 
-      <SectionCard icon={Warehouse} title="Lagerstruktur anlegen">
-        <div className="grid gap-4 md:grid-cols-3">
-          <div className="space-y-3 rounded-xl border border-border bg-surface-strong p-4">
-            <h3 className="text-base font-semibold">Lagerort</h3>
-            <input className={inputClassName} onChange={(event) => setLocationName(event.target.value)} placeholder="Name" value={locationName} />
-            <input className={inputClassName} onChange={(event) => setLocationCode(event.target.value)} placeholder="Code" value={locationCode} />
-            <button className="rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-accent-contrast shadow-sm disabled:opacity-50" disabled={!locationName || locationMutation.isPending} onClick={() => locationMutation.mutate()} type="button">
-              Lagerort speichern
-            </button>
-          </div>
-          <div className="space-y-3 rounded-xl border border-border bg-surface-strong p-4">
-            <h3 className="text-base font-semibold">Regal</h3>
-            <select className={inputClassName} onChange={(event) => setShelfLocationId(event.target.value)} value={shelfLocationId}>
-              <option value="">Lagerort wählen</option>
-              {locations.map((location) => (
-                <option key={location.id} value={location.id}>
-                  {location.code || location.name}
-                </option>
-              ))}
-            </select>
-            <input className={inputClassName} onChange={(event) => setShelfCode(event.target.value)} placeholder="Code, z. B. AA" value={shelfCode} />
-            <input className={inputClassName} onChange={(event) => setShelfLabel(event.target.value)} placeholder="Label, z. B. Kleinteilemagazin-AA" value={shelfLabel} />
-            <button className="rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-accent-contrast shadow-sm disabled:opacity-50" disabled={!shelfLocationId || !shelfCode || shelfMutation.isPending} onClick={() => shelfMutation.mutate()} type="button">
-              Regal speichern
-            </button>
-          </div>
-          <div className="space-y-3 rounded-xl border border-border bg-surface-strong p-4">
-            <h3 className="text-base font-semibold">Schublade</h3>
-            <select className={inputClassName} onChange={(event) => setDrawerShelfId(event.target.value)} value={drawerShelfId}>
-              <option value="">Regal wählen</option>
-              {shelves.map((shelf) => (
-                <option key={shelf.id} value={shelf.id}>
-                  {shelf.label}
-                </option>
-              ))}
-            </select>
-            <input className={inputClassName} onChange={(event) => setDrawerCode(event.target.value)} placeholder="01 oder 01-30" value={drawerCode} />
-            <button
-              className="rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-accent-contrast shadow-sm disabled:opacity-50"
-              disabled={!drawerShelfId || !drawerCode || drawerMutation.isPending || drawerBulkMutation.isPending}
-              onClick={() => submitDrawerCreate({ shelf_id: drawerShelfId, codeOrRange: drawerCode }, () => setDrawerCode(""))}
-              type="button"
-            >
-              Schublade anlegen
-            </button>
-          </div>
-        </div>
-      </SectionCard>
+      <StorageCreatePanel
+        {...{ locations, shelves, locationName, locationCode, shelfLocationId, shelfCode, shelfLabel, drawerShelfId, drawerCode }}
+        {...{ setLocationName, setLocationCode, setShelfLocationId, setShelfCode, setShelfLabel, setDrawerShelfId, setDrawerCode }}
+        onCreateLocation={() => locationMutation.mutate()}
+        onCreateShelf={() => shelfMutation.mutate()}
+        onCreateDrawer={() => submitDrawerCreate({ shelf_id: drawerShelfId, codeOrRange: drawerCode }, () => setDrawerCode(""))}
+        isSavingLocation={locationMutation.isPending}
+        isSavingShelf={shelfMutation.isPending}
+        isSavingDrawer={drawerMutation.isPending || drawerBulkMutation.isPending}
+      />
 
       <SectionCard icon={Layers3} title="Bestehende Lagerstruktur">
         {locations.length === 0 ? (

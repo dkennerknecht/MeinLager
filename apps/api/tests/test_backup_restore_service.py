@@ -6,7 +6,8 @@ from pathlib import Path
 import pytest
 
 from app.core.config import settings
-from app.models.backup import BackupSnapshot, BackupSnapshotKind, BackupSnapshotStatus
+from app.models.backup import BackupOperationLock, BackupSnapshot, BackupSnapshotKind, BackupSnapshotStatus
+from app.services.backup_archive import stage_archive
 from app.services.backup_restore_service import BackupRestoreService
 
 
@@ -33,15 +34,25 @@ def test_snapshot_artifact_contains_db_dump_uploads_and_manifest(db_session):
         assert manifest["components"]["uploads.tar"]["sha256"]
 
 
-def test_restore_rejects_snapshot_with_checksum_mismatch(db_session):
+def test_restore_rejects_snapshot_with_checksum_mismatch(db_session, tmp_path):
     service = BackupRestoreService(db_session)
     snapshot = service.create_scheduled_backup_sync()
     assert snapshot.status == BackupSnapshotStatus.SUCCESS
     snapshot_path = Path(settings.backup_dir) / (snapshot.file_path or "")
     snapshot_path.write_bytes(snapshot_path.read_bytes() + b"tampered")
 
-    with pytest.raises(RuntimeError, match="checksum mismatch"):
-        service._restore_snapshot(snapshot)
+    with pytest.raises(ValueError, match="checksum mismatch"):
+        stage_archive(snapshot_path, tmp_path, snapshot.sha256)
+
+
+def test_blocked_scheduled_backup_does_not_clear_other_workers_lock(db_session):
+    service = BackupRestoreService(db_session)
+    service._acquire_operation_lock("BACKUP", "another-worker")
+    db_session.commit()
+    with pytest.raises(Exception, match="BACKUP_OPERATION_LOCKED"):
+        service.create_scheduled_backup_sync()
+    lock = db_session.get(BackupOperationLock, 1)
+    assert lock.is_locked and lock.operation_id == "another-worker"
 
 
 def test_run_backup_sets_failed_status_and_error_message(db_session, monkeypatch):

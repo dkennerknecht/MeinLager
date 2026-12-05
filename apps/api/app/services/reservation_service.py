@@ -8,6 +8,7 @@ from app.models.reservation import Reservation, ReservationStatus, ReservationTa
 from app.models.user import User
 from app.repositories.reservation_repository import ReservationRepository
 from app.services.audit_service import AuditService
+from app.services.quantities import ledger_quantity
 from app.services.stock_service import StockService
 
 
@@ -58,9 +59,10 @@ class ReservationService:
         actor_user: User,
         force: bool = False,
     ) -> Reservation:
-        qty = Decimal(str(quantity))
+        qty = ledger_quantity(quantity, "RESERVATION_INVALID_QUANTITY")
         if qty <= 0:
             raise api_error(400, "RESERVATION_INVALID_QUANTITY", "Reservation quantity must be positive.")
+        self.stock_service.lock_items([item_id])
         if not force and self.get_available_stock(item_id) - qty < 0:
             raise api_error(409, "RESERVATION_INSUFFICIENT_AVAILABLE", "Reservation exceeds available stock.")
         reservation = Reservation(
@@ -88,9 +90,7 @@ class ReservationService:
         return reservation
 
     def update_reservation(self, reservation_id: str, actor_user: User, **changes) -> Reservation:
-        reservation = self.repo.get(reservation_id)
-        if not reservation:
-            raise api_error(404, "RESERVATION_NOT_FOUND", "Reservation not found.")
+        reservation = self._get_for_write(reservation_id)
         before_state = {
             "quantity": f"{float(reservation.quantity):g}",
             "target_type": reservation.target_type.value if reservation.target_type else None,
@@ -99,7 +99,7 @@ class ReservationService:
         }
         force = changes.pop("force", False)
         if "quantity" in changes and changes["quantity"] is not None:
-            qty = Decimal(str(changes["quantity"]))
+            qty = ledger_quantity(changes["quantity"], "RESERVATION_INVALID_QUANTITY")
             if qty <= 0:
                 raise api_error(400, "RESERVATION_INVALID_QUANTITY", "Reservation quantity must be positive.")
             effective_available = self.get_available_stock(reservation.item_id) + Decimal(reservation.quantity)
@@ -134,9 +134,7 @@ class ReservationService:
         return reservation
 
     def release_reservation(self, reservation_id: str, actor_user: User | None = None) -> Reservation:
-        reservation = self.repo.get(reservation_id)
-        if not reservation:
-            raise api_error(404, "RESERVATION_NOT_FOUND", "Reservation not found.")
+        reservation = self._get_for_write(reservation_id)
         reservation.status = ReservationStatus.RELEASED
         AuditService(self.db).log_event(
             entity_type="reservation",
@@ -152,9 +150,7 @@ class ReservationService:
         return reservation
 
     def cancel_reservation(self, reservation_id: str, actor_user: User | None = None) -> Reservation:
-        reservation = self.repo.get(reservation_id)
-        if not reservation:
-            raise api_error(404, "RESERVATION_NOT_FOUND", "Reservation not found.")
+        reservation = self._get_for_write(reservation_id)
         reservation.status = ReservationStatus.CANCELLED
         AuditService(self.db).log_event(
             entity_type="reservation",
@@ -168,6 +164,15 @@ class ReservationService:
         self.db.commit()
         self.db.refresh(reservation)
         return reservation
+
+    def _get_for_write(self, reservation_id: str) -> Reservation:
+        item_id = self.repo.get_item_id(reservation_id)
+        if item_id is not None:
+            self.stock_service.lock_items([item_id])
+            reservation = self.repo.get(reservation_id)
+            if reservation is not None:
+                return reservation
+        raise api_error(404, "RESERVATION_NOT_FOUND", "Reservation not found.")
 
     def _build_history_changes(self, before_state: dict[str, str | None], after_state: dict[str, str | None]) -> list[dict]:
         labels = {

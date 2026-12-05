@@ -1,9 +1,17 @@
 import { apiFetch, uploadFetch } from "@/lib/api";
-import { ItemDetail, ItemHistoryEntry, ItemMeta, ItemAiCountApplyResult } from "@/features/items/types";
+import type { ItemDashboardSummary, ItemDetail, ItemHistoryEntry, ItemListParams, ItemMeta, ItemAiCountApplyResult, ItemPage, ItemQuickFilter } from "@/features/items/types";
 import type { AiCountRun } from "@/features/ai/types";
 
-export async function fetchItems(params?: { q?: string; category_id?: string; manufacturer?: string; limit?: number; offset?: number }) {
+export async function fetchItems(params?: ItemListParams) {
   return apiFetch<ItemDetail[]>("/api/v1/items", { searchParams: params });
+}
+
+export function fetchItemPage(params: ItemListParams & { filter?: ItemQuickFilter }, signal?: AbortSignal) {
+  return apiFetch<ItemPage>("/api/v1/items/page", { searchParams: params, signal });
+}
+
+export function fetchItemDashboardSummary(signal?: AbortSignal) {
+  return apiFetch<ItemDashboardSummary>("/api/v1/items/dashboard-summary", { signal });
 }
 
 export async function fetchMeta() {

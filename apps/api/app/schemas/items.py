@@ -1,10 +1,14 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel
 
 from app.schemas.reservations import ReservationResponse
 from app.schemas.storage import StorageAssignmentResponse
 from app.schemas.technical_fields import TechnicalFieldValueResponse
+
+
+ItemQuickFilter = Literal["low-stock", "missing-attributes", "reserved", "incoming"]
 
 
 class ItemCreate(BaseModel):
@@ -109,6 +113,27 @@ class ItemListItem(BaseModel):
     available_stock: float
     storage: StorageAssignmentResponse | None = None
     missing_required_attributes: list[str] = []
+
+
+class ItemPage(BaseModel):
+    items: list[ItemListItem]
+    total: int
+    limit: int
+    offset: int
+
+
+class ItemStockByUnit(BaseModel):
+    unit: str
+    current_stock: float
+    reserved_stock: float
+
+
+class ItemDashboardSummary(BaseModel):
+    item_count: int
+    low_stock_count: int
+    missing_attributes_count: int
+    stock_by_unit: list[ItemStockByUnit]
+    recent_items: list[ItemListItem]
 
 
 class ItemDetailResponse(ItemListItem):

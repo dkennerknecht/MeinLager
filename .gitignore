@@ -198,6 +198,7 @@ playwright-report/
 test-results/
 
 # MeinLager runtime data
+.DS_Store
 data/
 apps/api/uploads/
 apps/web/.turbo/
@@ -208,6 +209,8 @@ apps/api/ml/runs/*
 !apps/api/ml/runs/.gitkeep
 apps/api/ml/models/*
 !apps/api/ml/models/.gitkeep
+apps/api/ml/config/count_dataset.series.csv
+apps/api/ml/reports/
 apps/api/ml/datasets/meinlager-items/images/**/*.jpg
 apps/api/ml/datasets/meinlager-items/images/**/*.jpeg
 apps/api/ml/datasets/meinlager-items/images/**/*.png
@@ -215,7 +218,8 @@ apps/api/ml/datasets/meinlager-items/images/**/*.webp
 apps/api/ml/datasets/meinlager-items/images/**/*.bmp
 apps/api/ml/datasets/meinlager-items/labels/**/*.txt
 pnpm-lock.yaml
-package-lock.json
+apps/web/package-lock.json
+*.tsbuildinfo
 yarn.lock
 
 # Ruff stuff:

@@ -6,7 +6,8 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.dependencies import require_role
-from app.schemas.backups import BackupSnapshotResponse, CreateBackupResponse, RestoreRunResponse, StartRestoreResponse
+from app.core.errors import api_error
+from app.schemas.backups import BackupSnapshotResponse, CreateBackupResponse, RestoreRunResponse
 from app.services.backup_restore_service import BackupRestoreService
 
 router = APIRouter(prefix="/api/v1/admin/backups", tags=["admin-backups"])
@@ -70,10 +71,12 @@ def download_backup(snapshot_id: str, db: Session = Depends(get_db), _=Depends(r
     )
 
 
-@router.post("/{snapshot_id}/restore", response_model=StartRestoreResponse)
-def start_restore(snapshot_id: str, db: Session = Depends(get_db), actor_user=Depends(require_role("ADMINISTRATOR"))):
-    restore_run = BackupRestoreService(db).start_restore(snapshot_id, actor_user)
-    return StartRestoreResponse(restore_run=_to_restore_schema(restore_run))
+@router.post("/{snapshot_id}/restore", status_code=409)
+def reject_online_restore(snapshot_id: str, _=Depends(require_role("ADMINISTRATOR"))):
+    raise api_error(
+        409, "RESTORE_OFFLINE_REQUIRED",
+        "Restore is only available as an offline maintenance command. See docs/backup-restore.md.",
+    )
 
 
 @router.get("/restore-runs/{run_id}", response_model=RestoreRunResponse)

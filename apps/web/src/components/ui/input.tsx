@@ -8,7 +8,7 @@ export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElem
   return (
     <input
       className={cn(
-        "w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm text-ink outline-hidden transition focus:border-accent/45 focus:bg-surface-strong",
+        "w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm text-ink motion-safe:transition-colors",
         className
       )}
       {...props}

@@ -30,7 +30,7 @@ export function PageHeader({
         {meta?.length ? (
           <div className="flex flex-wrap gap-2">
             {meta.map((entry) => (
-              <Badge className="border border-border bg-surface-strong text-ink/76" key={entry}>
+              <Badge key={entry}>
                 {entry}
               </Badge>
             ))}

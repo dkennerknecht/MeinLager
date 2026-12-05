@@ -44,18 +44,6 @@ def wait_for_snapshot_completion(admin_client, snapshot_id: str, timeout_seconds
     raise AssertionError(f"Backup snapshot {snapshot_id} did not finish in time.")
 
 
-def wait_for_restore_completion(admin_client, run_id: str, timeout_seconds: float = 8.0):
-    deadline = time.time() + timeout_seconds
-    while time.time() < deadline:
-        response = admin_client.get(f"/api/v1/admin/backups/restore-runs/{run_id}")
-        assert response.status_code == 200, response.text
-        payload = response.json()
-        if payload["status"] in {"SUCCESS", "FAILED"}:
-            return payload
-        time.sleep(0.05)
-    raise AssertionError(f"Restore run {run_id} did not finish in time.")
-
-
 def _mock_ai_count_provider(monkeypatch, result_count: int = 5, confidence: float = 0.88):
     from app.integrations.openai import OpenAIImageCounter
 
@@ -173,6 +161,7 @@ def test_non_admin_cannot_access_admin_users(writer_client):
 def test_non_admin_cannot_access_backup_restore_endpoints(writer_client):
     assert writer_client.get("/api/v1/admin/backups").status_code == 403
     assert writer_client.post("/api/v1/admin/backups").status_code == 403
+    assert writer_client.post("/api/v1/admin/backups/any-snapshot/restore").status_code == 403
 
 
 def test_admin_can_create_list_and_download_backup(admin_client):
@@ -198,26 +187,12 @@ def test_admin_can_create_list_and_download_backup(admin_client):
     assert len(download_response.content) > 0
 
 
-def test_restore_creates_pre_restore_snapshot(admin_client):
-    create_response = admin_client.post("/api/v1/admin/backups")
-    assert create_response.status_code == 200, create_response.text
-    target_snapshot = wait_for_snapshot_completion(admin_client, create_response.json()["snapshot"]["id"])
-    assert target_snapshot["status"] == "SUCCESS"
-
-    restore_response = admin_client.post(f"/api/v1/admin/backups/{target_snapshot['id']}/restore")
-    assert restore_response.status_code == 200, restore_response.text
-    restore_run = restore_response.json()["restore_run"]
-    finished_restore = wait_for_restore_completion(admin_client, restore_run["id"])
-    assert finished_restore["status"] == "SUCCESS", finished_restore
-    assert finished_restore["pre_restore_snapshot_id"]
-
-    snapshots = admin_client.get("/api/v1/admin/backups").json()
-    pre_restore_snapshot = next(
-        entry for entry in snapshots if entry["id"] == finished_restore["pre_restore_snapshot_id"]
-    )
-    assert pre_restore_snapshot["kind"] == "PRE_RESTORE"
-    assert pre_restore_snapshot["source_snapshot_id"] == target_snapshot["id"]
-    assert pre_restore_snapshot["status"] == "SUCCESS"
+def test_admin_cannot_start_online_restore(admin_client, monkeypatch):
+    monkeypatch.setattr(settings, "environment", "production")
+    response = admin_client.post("/api/v1/admin/backups/any-snapshot/restore")
+    assert response.status_code == 409, response.text
+    assert response.json()["error"]["code"] == "RESTORE_OFFLINE_REQUIRED"
+    assert admin_client.get("/api/v1/admin/backups").json() == []
 
 
 def test_parallel_backup_starts_are_blocked(admin_client, db_session):
@@ -785,12 +760,14 @@ def test_inventory_finalize_creates_correction(writer_client):
     assert detail.json()["current_stock"] == 7.0
 
 
-def test_finalize_not_possible_twice(writer_client):
+def test_finalize_retry_returns_original_result(writer_client):
     item = create_item(writer_client)
     session = writer_client.post("/api/v1/inventory/sessions", json={"name": "Mai"}).json()
     writer_client.post(f"/api/v1/inventory/sessions/{session['id']}/rows", json=[{"item_id": item["id"]}])
-    assert writer_client.post(f"/api/v1/inventory/sessions/{session['id']}/finalize").status_code == 200
-    assert writer_client.post(f"/api/v1/inventory/sessions/{session['id']}/finalize").status_code == 409
+    first = writer_client.post(f"/api/v1/inventory/sessions/{session['id']}/finalize")
+    retry = writer_client.post(f"/api/v1/inventory/sessions/{session['id']}/finalize")
+    assert first.status_code == retry.status_code == 200
+    assert first.json() == retry.json()
 
 
 def test_inventory_row_ai_count_apply_sets_counted_stock(writer_client, monkeypatch):

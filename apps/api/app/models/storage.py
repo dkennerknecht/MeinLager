@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from sqlalchemy import ForeignKey, JSON, String, UniqueConstraint
+from sqlalchemy import CheckConstraint, ForeignKey, ForeignKeyConstraint, Index, JSON, String, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import ModelBase, TimestampMixin
@@ -29,7 +29,10 @@ class StorageShelf(ModelBase, TimestampMixin):
 
 class StorageDrawer(ModelBase, TimestampMixin):
     __tablename__ = "storage_drawers"
-    __table_args__ = (UniqueConstraint("shelf_id", "code", name="uq_storage_drawer_shelf_code"),)
+    __table_args__ = (
+        UniqueConstraint("shelf_id", "code", name="uq_storage_drawer_shelf_code"),
+        UniqueConstraint("id", "shelf_id", name="uq_storage_drawer_id_shelf"),
+    )
 
     shelf_id: Mapped[str] = mapped_column(ForeignKey("storage_shelves.id", ondelete="CASCADE"))
     code: Mapped[str] = mapped_column(String(80))
@@ -40,14 +43,25 @@ class StorageDrawer(ModelBase, TimestampMixin):
 
 class StorageBin(ModelBase, TimestampMixin):
     __tablename__ = "storage_bins"
-    __table_args__ = (UniqueConstraint("drawer_id", "code", name="uq_storage_bin_drawer_code"),)
+    __table_args__ = (
+        UniqueConstraint("drawer_id", "code", name="uq_storage_bin_drawer_code"),
+        Index(
+            "uq_storage_bin_shelf_code", "shelf_id", "code", unique=True,
+            postgresql_where=text("drawer_id IS NULL"), sqlite_where=text("drawer_id IS NULL"),
+        ),
+        CheckConstraint("shelf_id IS NOT NULL OR drawer_id IS NOT NULL", name="ck_storage_bin_has_parent"),
+        ForeignKeyConstraint(
+            ["drawer_id", "shelf_id"], ["storage_drawers.id", "storage_drawers.shelf_id"],
+            name="fk_storage_bin_drawer_shelf", ondelete="CASCADE",
+        ),
+    )
 
     drawer_id: Mapped[Optional[str]] = mapped_column(ForeignKey("storage_drawers.id", ondelete="CASCADE"), nullable=True)
     shelf_id: Mapped[Optional[str]] = mapped_column(ForeignKey("storage_shelves.id", ondelete="CASCADE"), nullable=True)
     code: Mapped[str] = mapped_column(String(80))
     label: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
 
-    drawer = relationship("StorageDrawer")
+    drawer = relationship("StorageDrawer", foreign_keys=[drawer_id])
     shelf = relationship("StorageShelf")
 
 

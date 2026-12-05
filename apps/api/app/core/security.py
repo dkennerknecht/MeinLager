@@ -1,11 +1,9 @@
-from datetime import UTC, datetime
-from uuid import UUID
+import hashlib
+import re
+import secrets
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
-from itsdangerous import BadSignature, URLSafeSerializer
-
-from app.core.config import settings
 
 password_hasher = PasswordHasher()
 
@@ -25,22 +23,16 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
-def _serializer() -> URLSafeSerializer:
-    return URLSafeSerializer(settings.session_secret, salt="meinlager-session")
+def create_session_token() -> tuple[str, str]:
+    token = secrets.token_urlsafe(32)
+    return token, _token_digest(token)
 
 
-def create_session_token(user_id: UUID) -> str:
-    return _serializer().dumps(
-        {"user_id": str(user_id), "issued_at": datetime.now(UTC).isoformat()}
-    )
-
-
-def read_session_token(token: str) -> UUID | None:
-    try:
-        payload = _serializer().loads(token)
-    except BadSignature:
+def session_token_digest(token: str | None) -> str | None:
+    if token is None or re.fullmatch(r"[A-Za-z0-9_-]{43}", token) is None:
         return None
-    try:
-        return UUID(payload["user_id"])
-    except (KeyError, ValueError, TypeError):
-        return None
+    return _token_digest(token)
+
+
+def _token_digest(token: str) -> str:
+    return hashlib.sha256(token.encode("ascii")).hexdigest()

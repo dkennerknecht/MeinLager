@@ -1,6 +1,7 @@
 from app.models.ai import AiCountRun, AiCountRunStatus
 from app.models.ai_training import AiTrainingRun, AiTrainingRunStatus, AiTrainingSample
 from app.models.audit import AuditLog
+from app.models.auth_session import AuthSession
 from app.models.backup import BackupOperationLock, BackupSnapshot, BackupSnapshotKind, BackupSnapshotStatus, RestoreRun, RestoreRunStatus
 from app.models.category import Category, ItemType
 from app.models.custom_fields import (
@@ -54,6 +55,7 @@ __all__ = [
     "AttributeSet",
     "AttributeSetAssignment",
     "AuditLog",
+    "AuthSession",
     "BackupOperationLock",
     "BackupSnapshot",
     "BackupSnapshotKind",

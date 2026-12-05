@@ -2,12 +2,11 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.config import settings
 from app.core.logging import configure_logging
-from app.routers import admin_ai_training, admin_backups, admin_users, ai, auth, custom_fields, health, import_export, inventory, items, meta, reservations, storage, technical_fields, users
+from app.routers import admin_ai_training, admin_backups, admin_users, ai, auth, custom_fields, health, import_export, inventory, items, media, meta, reservations, storage, technical_fields, users
 
 configure_logging()
 
@@ -20,7 +19,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-app.mount("/uploads", StaticFiles(directory=settings.upload_root, check_dir=False), name="uploads")
 
 
 def _http_error_code(status_code: int) -> str:
@@ -63,11 +61,12 @@ async def validation_exception_handler(_: Request, exc: RequestValidationError) 
 @app.exception_handler(StarletteHTTPException)
 async def http_exception_handler(_: Request, exc: HTTPException) -> JSONResponse:
     if isinstance(exc.detail, dict) and "error" in exc.detail:
-        return JSONResponse(status_code=exc.status_code, content=exc.detail)
+        return JSONResponse(status_code=exc.status_code, content=exc.detail, headers=exc.headers)
 
-    details = exc.detail if exc.detail not in {None, ""} else None
+    details = exc.detail if exc.detail is not None and exc.detail != "" else None
     return JSONResponse(
         status_code=exc.status_code,
+        headers=exc.headers,
         content={
             "error": {
                 "code": _http_error_code(exc.status_code),
@@ -88,6 +87,7 @@ app.include_router(inventory.router)
 app.include_router(technical_fields.router)
 app.include_router(custom_fields.router)
 app.include_router(import_export.router)
+app.include_router(media.router)
 app.include_router(ai.router)
 app.include_router(users.router)
 app.include_router(admin_users.router)

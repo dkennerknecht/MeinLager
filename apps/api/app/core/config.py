@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     session_cookie_secure: bool | None = None
 
     session_cookie_name: str = Field(default="meinlager_session")
+    session_ttl_seconds: int = Field(default=86400, gt=0, le=30 * 86400)
 
     @property
     def upload_root(self) -> Path:

@@ -1,6 +1,6 @@
 # MeinLager
 
-MeinLager ist ein produktionsfähiges Monorepo fuer Lagerverwaltung mit FastAPI, Next.js und PostgreSQL. Die Anwendung bildet Artikel, Bestandsbewegungen, Reservierungen, Inventuren, Attribut-Sets, Kataloge, CSV-Import/Export und AI-Zaehlvorschlaege auf einer konsistenten Architektur ab.
+MeinLager verwaltet Artikel, Lagerplaetze, Bestandsbewegungen, Reservierungen und Inventuren. CSV-Import und Foto-Zaehlvorschlaege ergaenzen die Lagerverwaltung.
 
 ## Stack
 
@@ -9,15 +9,19 @@ MeinLager ist ein produktionsfähiges Monorepo fuer Lagerverwaltung mit FastAPI,
 - Auth: Cookie-Session, lokale Benutzer, vorbereitete OIDC-Integration
 - Tests: pytest, Vitest, React Testing Library, Playwright
 
-## Lokal starten
+## Einstieg
 
-1. `.env.example` nach `.env` kopieren und Werte anpassen.
-2. `docker compose build`
-3. `docker compose up -d`
-4. Migrationen: `make migrate`
-5. Seeds: `make seed`
+1. `.env.example` nach `.env` kopieren, Datenbankpasswort und Session-Secret erzeugen und die URL der Datenbank eintragen.
+2. Einen vorhandenen Edge-Stack verwenden oder den [Edge-Stack](infra/edge/README.md) einrichten.
+3. `./infra/scripts/deploy.sh` baut die Images, fuehrt Migrationen aus und startet den Stack.
+4. Bei einer leeren Datenbank ein temporaeres Admin-Passwort setzen und `make seed` ausfuehren.
 
-Bei frischer Umgebung werden Daten unter `./data` als Bind-Mounts abgelegt (`postgres`, `uploads`, `backups`).
+PostgreSQL, Uploads, Backups und ML-Artefakte liegen unter `HOST_DATA_DIR` (Standard `./data`).
+
+- [Architektur und Code-Einstieg](docs/architecture.md)
+- [Betrieb und Deploy auf dem EliteDesk](docs/deployment.md)
+- Fuer lokale Checks `uv` und die Node-/npm-Version aus `package.json` verwenden. `npm ci` installiert die Frontend-Abhaengigkeiten.
+- `make test-api`, `make test-web` und `make lint` verwenden. CI prueft zusaetzlich PostgreSQL-Migrationen.
 
 ## Standard-Ports (Debug)
 
@@ -72,11 +76,9 @@ Sicherheitsverhalten:
 
 ## Deployment
 
-- Unabhaengiger Edge-Stack (Nginx + step-ca): [infra/edge/README.md](/Users/dkennerknecht/MeinLager/infra/edge/README.md)
-- Legacy Nginx-Konfiguration: [infra/docker/nginx/meinlager.conf](/Users/dkennerknecht/MeinLager/infra/docker/nginx/meinlager.conf)
-- Deployment-Skript: [infra/scripts/deploy.sh](/Users/dkennerknecht/MeinLager/infra/scripts/deploy.sh)
-- Bootstrap-Skript: [infra/scripts/bootstrap.sh](/Users/dkennerknecht/MeinLager/infra/scripts/bootstrap.sh)
-- Daily-Backup-Skript (Cron): [infra/scripts/backup_daily.sh](/Users/dkennerknecht/MeinLager/infra/scripts/backup_daily.sh)
+- [Unabhaengiger Edge-Stack (Nginx + step-ca)](infra/edge/README.md)
+- [Deployment-Skript](infra/scripts/deploy.sh)
+- [Backup und Wiederherstellung](docs/backup-restore.md)
 
 ## Hinweise
 
@@ -89,7 +91,7 @@ Sicherheitsverhalten:
 
 Ein lokales Trainings-Setup (YOLO) liegt unter:
 
-- [apps/api/ml/README.md](/Users/dkennerknecht/MeinLager/apps/api/ml/README.md)
+- [apps/api/ml/README.md](apps/api/ml/README.md)
 
 Schnellstart:
 

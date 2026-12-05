@@ -10,6 +10,7 @@ from app.models.role import Role, UserRole
 from app.models.user import User
 from app.repositories.user_repository import UserRepository
 from app.services.audit_service import AuditService
+from app.services.auth_service import lock_user_for_auth_update, revoke_user_sessions
 
 
 class UserManagementService:
@@ -129,7 +130,7 @@ class UserManagementService:
         return self.get_user(user_id)
 
     def deactivate_user(self, user_id: str, actor_user: User) -> User:
-        user = self.get_user(user_id)
+        user = self._get_user_for_auth_update(user_id)
         if str(user.id) == str(actor_user.id):
             raise api_error(400, "USER_SELF_DEACTIVATE_FORBIDDEN", "Users cannot deactivate themselves.")
         if len(user.roles) > 1:
@@ -138,6 +139,7 @@ class UserManagementService:
             self._assert_another_active_admin_exists(user.id)
         if user.is_active:
             user.is_active = False
+            revoke_user_sessions(self.db, user.id)
             self.audit.log_event(
                 entity_type="user",
                 entity_id=str(user.id),
@@ -150,13 +152,14 @@ class UserManagementService:
         return self.get_user(user_id)
 
     def reset_password(self, user_id: str, new_password: str, must_change_password: bool, actor_user: User) -> User:
-        user = self.get_user(user_id)
+        user = self._get_user_for_auth_update(user_id)
         if str(user.id) == str(actor_user.id):
             raise api_error(400, "USER_SELF_PASSWORD_RESET_FORBIDDEN", "Use the personal password change endpoint for your own account.")
         if len(user.roles) > 1:
             self._normalize_roles(user)
         user.password_hash = hash_password(new_password)
         user.must_change_password = must_change_password
+        revoke_user_sessions(self.db, user.id)
         self.audit.log_event(
             entity_type="user",
             entity_id=str(user.id),
@@ -175,6 +178,12 @@ class UserManagementService:
         )
         self.db.commit()
         return self.get_user(user_id)
+
+    def _get_user_for_auth_update(self, user_id: str) -> User:
+        user = lock_user_for_auth_update(self.db, user_id)
+        if user is None:
+            raise api_error(404, "USER_NOT_FOUND", "User not found.")
+        return user
 
     def _assign_single_role(self, user: User, role: Role) -> None:
         for link in list(user.user_roles):

@@ -53,12 +53,9 @@ export default function ImportPage() {
   const { data: storageOverview } = useStorageOverview();
   const overview = storageOverview as StorageOverview | undefined;
 
-  const startCsvDownload = (storedFilePath: string | null | undefined) => {
-    if (!storedFilePath) {
-      return;
-    }
+  const startCsvDownload = (exportRunId: string) => {
     const link = document.createElement("a");
-    link.href = getApiUrl(`/uploads/${storedFilePath}`);
+    link.href = getApiUrl(`/api/v1/export/runs/${encodeURIComponent(exportRunId)}/download`);
     link.download = "";
     link.rel = "noopener";
     document.body.appendChild(link);
@@ -180,7 +177,7 @@ export default function ImportPage() {
       setLabelExport(response);
       setStatusMessage(`${response.summary_json?.rows ?? 0} ${t("import.status.labelsGenerated")}`);
       setErrorMessage(null);
-      startCsvDownload(response.stored_file_path);
+      startCsvDownload(response.id);
     },
     onError: (error: Error) => setErrorMessage(error.message)
   });

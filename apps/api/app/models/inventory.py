@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-from enum import StrEnum
 from datetime import UTC, datetime
+from decimal import Decimal
+from enum import StrEnum
 from typing import Optional
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Numeric, String, Text
+from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import ModelBase, TimestampMixin
@@ -54,12 +55,19 @@ class InventorySession(ModelBase, TimestampMixin):
 
 class InventorySessionRow(ModelBase, TimestampMixin):
     __tablename__ = "inventory_session_rows"
+    __table_args__ = (
+        UniqueConstraint("session_id", "item_id", name="uq_inventory_row_session_item"),
+        CheckConstraint(
+            "counted_stock BETWEEN 0 AND 99999999999.999",
+            name="ck_inventory_row_counted_stock",
+        ),
+    )
 
     session_id: Mapped[str] = mapped_column(ForeignKey("inventory_sessions.id", ondelete="CASCADE"), index=True)
     item_id: Mapped[str] = mapped_column(ForeignKey("items.id", ondelete="CASCADE"), index=True)
-    expected_stock: Mapped[Optional[float]] = mapped_column(Numeric(14, 3), nullable=True)
-    counted_stock: Mapped[Optional[float]] = mapped_column(Numeric(14, 3), nullable=True)
-    delta: Mapped[Optional[float]] = mapped_column(Numeric(14, 3), nullable=True)
+    expected_stock: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 3), nullable=True)
+    counted_stock: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 3), nullable=True)
+    delta: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 3), nullable=True)
     note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     status: Mapped[InventoryRowStatus] = mapped_column(
         Enum(InventoryRowStatus, name="inventory_row_status"), default=InventoryRowStatus.OPEN

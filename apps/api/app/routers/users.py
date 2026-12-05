@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, UploadFile
+from fastapi import APIRouter, Depends, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -55,10 +55,11 @@ def update_my_settings(
 @router.post("/me/password", response_model=UserProfileResponse)
 def change_my_password(
     payload: ChangePasswordRequest,
+    response: Response,
     db: Session = Depends(get_db),
     user=Depends(get_current_user),
 ) -> UserProfileResponse:
-    updated = AuthService(db).change_password(user, payload.current_password, payload.new_password)
+    updated = AuthService(db).change_password(user.id, payload.current_password, payload.new_password, response)
     return _to_profile_schema(updated)
 
 

@@ -1,0 +1,12 @@
+[Unit]
+Description=MeinLager database and uploads backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/meinlager
+EnvironmentFile=-/etc/meinlager/backup.env
+ExecStart=/srv/meinlager/infra/scripts/backup_daily.sh
+UMask=0077
+TimeoutStartSec=1800

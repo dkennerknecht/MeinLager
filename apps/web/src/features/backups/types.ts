@@ -1,6 +1,5 @@
 export type BackupSnapshotKind = "MANUAL" | "SCHEDULED" | "PRE_RESTORE";
 export type BackupSnapshotStatus = "PENDING" | "RUNNING" | "SUCCESS" | "FAILED";
-export type RestoreRunStatus = "PENDING" | "RUNNING" | "SUCCESS" | "FAILED";
 
 export type BackupSnapshot = {
   id: string;
@@ -19,19 +18,4 @@ export type BackupSnapshot = {
 
 export type CreateBackupResponse = {
   snapshot: BackupSnapshot;
-};
-
-export type RestoreRun = {
-  id: string;
-  target_snapshot_id: string;
-  pre_restore_snapshot_id?: string | null;
-  status: RestoreRunStatus;
-  started_at?: string | null;
-  completed_at?: string | null;
-  triggered_by_user_id?: string | null;
-  error_message?: string | null;
-};
-
-export type StartRestoreResponse = {
-  restore_run: RestoreRun;
 };

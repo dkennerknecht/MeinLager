@@ -2,18 +2,21 @@ from fastapi import APIRouter, Depends, File, Query, UploadFile
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.dependencies import get_current_user, require_role
+from app.core.dependencies import require_role
 from app.schemas.ai import AiCountRunResponse
 from app.schemas.items import (
     ItemAiCountApplyResponse,
     ItemBulkDelete,
     ItemBulkUpdate,
     ItemCreate,
+    ItemDashboardSummary,
     ItemDetailResponse,
     ItemHistoryEntryResponse,
     ItemImageOrderUpdate,
     ItemImageResponse,
     ItemListItem,
+    ItemPage,
+    ItemQuickFilter,
     ItemUpdate,
 )
 from app.schemas.reservations import ReservationCreate, ReservationResponse
@@ -22,7 +25,7 @@ from app.schemas.technical_fields import TechnicalFieldValueResponse, TechnicalF
 from app.services.ai_count_service import AiCountService
 from app.services.file_service import FileService
 from app.services.item_history_service import ItemHistoryService
-from app.services.item_service import ItemService
+from app.services.item_service import ItemListEntry, ItemService
 from app.services.reservation_service import ReservationService
 from app.services.stock_service import StockService
 from app.services.technical_field_service import TechnicalFieldService
@@ -46,11 +49,8 @@ def _attribute_value_to_schema(attribute, value, missing: bool) -> TechnicalFiel
     )
 
 
-def _item_to_list_schema(service: ItemService, item) -> ItemListItem:
-    current, reserved, available = service.get_item_stats(str(item.id))
-    assignment = service.repo.get_assignment(str(item.id))
-    _, _, missing = TechnicalFieldService(service.db).resolve_fields_for_item(str(item.id))
-    title_image = item.images[0] if item.images else None
+def _item_to_list_schema(entry: ItemListEntry) -> ItemListItem:
+    item, assignment, title_image = entry.item, entry.assignment, entry.title_image
     return ItemListItem(
         id=str(item.id),
         name=item.name,
@@ -62,16 +62,16 @@ def _item_to_list_schema(service: ItemService, item) -> ItemListItem:
         minimum_stock=float(item.minimum_stock) if item.minimum_stock is not None else None,
         category_id=str(item.category_id) if item.category_id else None,
         item_type_id=str(item.item_type_id) if item.item_type_id else None,
-        current_stock=float(current),
-        reserved_stock=float(reserved),
-        available_stock=float(available),
+        current_stock=float(entry.current),
+        reserved_stock=float(entry.reserved),
+        available_stock=float(entry.current - entry.reserved),
         storage={
             "location": {"id": str(assignment.location.id), "code": assignment.location.code, "name": assignment.location.name} if assignment and assignment.location else None,
             "shelf": {"id": str(assignment.shelf.id), "code": assignment.shelf.code, "label": assignment.shelf.label or assignment.shelf.code} if assignment and assignment.shelf else None,
             "drawer": {"id": str(assignment.drawer.id), "code": assignment.drawer.code, "label": assignment.drawer.code} if assignment and assignment.drawer else None,
             "bin": {"id": str(assignment.bin.id), "code": assignment.bin.code, "label": assignment.bin.code} if assignment and assignment.bin else None,
         } if assignment else None,
-        missing_required_attributes=missing,
+        missing_required_attributes=entry.missing,
     )
 
 
@@ -131,13 +131,38 @@ def list_items(
     q: str | None = None,
     category_id: str | None = None,
     manufacturer: str | None = None,
-    limit: int = 50,
-    offset: int = 0,
+    limit: int = Query(default=50, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     _=Depends(require_role("VIEWER")),
 ):
     service = ItemService(db)
-    return [_item_to_list_schema(service, item) for item in service.list_items(q, category_id, manufacturer, limit, offset)]
+    items = service.list_items(q, category_id, manufacturer, limit, offset)
+    return [_item_to_list_schema(entry) for entry in service.describe_items(items)]
+
+
+@router.get("/page", response_model=ItemPage)
+def list_item_page(
+    q: str | None = None,
+    category_id: str | None = None,
+    manufacturer: str | None = None,
+    filter: ItemQuickFilter | None = None,
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+    _=Depends(require_role("VIEWER")),
+):
+    entries, total = ItemService(db).list_item_page(q, category_id, manufacturer, filter, limit, offset)
+    return ItemPage(items=[_item_to_list_schema(entry) for entry in entries], total=total, limit=limit, offset=offset)
+
+
+@router.get("/dashboard-summary", response_model=ItemDashboardSummary)
+def get_dashboard_summary(db: Session = Depends(get_db), _=Depends(require_role("VIEWER"))):
+    service = ItemService(db)
+    return ItemDashboardSummary(
+        **service.dashboard_summary(),
+        recent_items=[_item_to_list_schema(entry) for entry in service.recent_items()],
+    )
 
 
 @router.post("", response_model=ItemDetailResponse)

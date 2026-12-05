@@ -1,0 +1,12 @@
+{
+  "name": "meinlager",
+  "private": true,
+  "workspaces": [
+    "apps/web",
+    "packages/types"
+  ],
+  "engines": {
+    "node": "^24.23.0"
+  },
+  "packageManager": "npm@11.21.3"
+}

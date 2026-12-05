@@ -1,0 +1,14 @@
+**/.env*
+**/.DS_Store
+**/.venv*
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+tests/
+uploads/
+ml/config/*.csv
+!ml/config/*.example.csv
+ml/datasets/
+ml/models/
+ml/reports/
+ml/runs/

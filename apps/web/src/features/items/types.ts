@@ -1,3 +1,5 @@
+import type { ApiSchema } from "@meinlager/types";
+
 export type ItemMeta = {
   categories: Array<{ id: string; name: string; icon_name?: string | null }>;
   item_types: Array<{ id: string; name: string; icon_name?: string | null }>;
@@ -93,3 +95,16 @@ export type ItemDetail = {
   missing_required_attributes?: string[];
   images?: ItemImage[];
 };
+
+export type ItemQuickFilter = "low-stock" | "missing-attributes" | "reserved" | "incoming";
+
+export type ItemListParams = {
+  q?: string;
+  category_id?: string;
+  manufacturer?: string;
+  limit?: number;
+  offset?: number;
+};
+
+export type ItemPage = ApiSchema<"ItemPage">;
+export type ItemDashboardSummary = ApiSchema<"ItemDashboardSummary">;

@@ -5,9 +5,11 @@
   --color-surface: var(--app-surface);
   --color-surface-strong: var(--app-surface-strong);
   --color-ink: var(--app-text);
+  --color-muted: var(--app-muted);
   --color-accent: var(--app-accent);
   --color-accent-strong: var(--app-accent-strong);
   --color-accent-contrast: var(--app-accent-contrast);
+  --color-accent-soft: var(--app-accent-soft);
   --color-border: var(--app-border);
   --color-success: var(--app-success);
   --color-success-soft: var(--app-success-soft);
@@ -105,12 +107,7 @@
   --plate-900: var(--color-yale-blue-900);
   --plate-950: var(--color-yale-blue-950);
 
-  --success-500: var(--color-dark-emerald-500);
-  --success-700: var(--color-dark-emerald-700);
-  --warning-500: var(--color-dark-goldenrod-500);
-  --warning-700: var(--color-dark-goldenrod-700);
-  --danger-500: var(--color-red-500);
-  --danger-700: var(--color-red-700);
+  --plate-light-action: color-mix(in srgb, var(--plate-600) 65%, var(--plate-700));
 }
 
 html {
@@ -171,6 +168,7 @@ html[data-theme-plate="dark-goldenrod"] {
   --plate-800: var(--color-dark-goldenrod-800);
   --plate-900: var(--color-dark-goldenrod-900);
   --plate-950: var(--color-dark-goldenrod-950);
+  --plate-light-action: color-mix(in srgb, var(--plate-700) 65%, var(--plate-800));
 }
 
 html[data-theme-plate="dark-emerald"] {
@@ -185,6 +183,7 @@ html[data-theme-plate="dark-emerald"] {
   --plate-800: var(--color-dark-emerald-800);
   --plate-900: var(--color-dark-emerald-900);
   --plate-950: var(--color-dark-emerald-950);
+  --plate-light-action: color-mix(in srgb, var(--plate-700) 65%, var(--plate-800));
 }
 
 html[data-theme-plate="indigo"] {
@@ -201,23 +200,29 @@ html[data-theme-plate="indigo"] {
   --plate-950: var(--color-indigo-950);
 }
 
-html[data-theme-mode="light"] {
-  color-scheme: light;
-  --app-bg: color-mix(in oklab, white 88%, var(--plate-50) 12%);
-  --app-surface: color-mix(in oklab, white 96%, var(--plate-100) 4%);
-  --app-surface-strong: color-mix(in oklab, white 92%, var(--plate-100) 8%);
-  --app-text: #0f172a;
-  --app-border: color-mix(in oklab, #dbe4f0 84%, var(--plate-200) 16%);
-  --app-accent: var(--plate-500);
-  --app-accent-strong: var(--plate-700);
-  --app-accent-contrast: white;
-  --app-accent-soft: color-mix(in oklab, white 72%, var(--plate-200) 28%);
-  --app-success: var(--success-700);
-  --app-success-soft: color-mix(in oklab, white 84%, var(--success-500) 16%);
-  --app-warning: var(--warning-700);
-  --app-warning-soft: color-mix(in oklab, white 82%, var(--warning-500) 18%);
-  --app-danger: var(--danger-700);
-  --app-danger-soft: color-mix(in oklab, white 84%, var(--danger-500) 16%);
+:root {
+  --app-bg: #f5f6f7;
+  --app-surface: #fff;
+  --app-surface-strong: #eef0f2;
+  --app-text: #181e26;
+  --app-muted: #505b68;
+  --app-border: #d7dce1;
+  --app-control-border: #7b8591;
+  --app-accent: var(--plate-light-action);
+  --app-accent-hover: color-mix(in srgb, var(--app-accent) 78%, var(--plate-950));
+  --app-accent-strong: var(--plate-800);
+  --app-accent-contrast: #fff;
+  --app-accent-soft: color-mix(in srgb, var(--app-surface) 70%, var(--plate-100));
+  --app-focus: var(--app-accent);
+  --app-success: #16603a;
+  --app-success-soft: #e8f4ec;
+  --app-warning: #744700;
+  --app-warning-soft: #fff3d4;
+  --app-danger: #9c202a;
+  --app-danger-soft: #fcebec;
+  --app-danger-fill: #af2430;
+  --app-danger-hover: #8e1b26;
+  --app-danger-contrast: #fff;
   --app-shadow-panel:
     0 1px 2px color-mix(in srgb, #0f172a 10%, transparent 90%),
     0 10px 28px color-mix(in srgb, #0f172a 9%, transparent 91%);
@@ -225,39 +230,88 @@ html[data-theme-mode="light"] {
 
 html[data-theme-mode="dark"] {
   color-scheme: dark;
-  --app-bg: color-mix(in oklab, #0f172a 84%, var(--plate-950) 16%);
-  --app-surface: color-mix(in oklab, #111827 86%, var(--plate-900) 14%);
-  --app-surface-strong: color-mix(in oklab, #1e293b 82%, var(--plate-800) 18%);
-  --app-text: #e5edf7;
-  --app-border: color-mix(in oklab, #334155 78%, var(--plate-700) 22%);
-  --app-accent: var(--plate-400);
+  --app-bg: #11151b;
+  --app-surface: #181e26;
+  --app-surface-strong: #222b36;
+  --app-text: #e9eef4;
+  --app-muted: #abb7c4;
+  --app-border: #394451;
+  --app-control-border: #778596;
+  --app-accent: var(--plate-300);
+  --app-accent-hover: color-mix(in srgb, var(--plate-300) 60%, var(--plate-100));
   --app-accent-strong: var(--plate-200);
-  --app-accent-contrast: color-mix(in oklab, white 88%, var(--plate-50) 12%);
-  --app-accent-soft: color-mix(in oklab, #172554 62%, var(--plate-700) 38%);
-  --app-success: color-mix(in oklab, var(--success-500) 82%, white 18%);
-  --app-success-soft: color-mix(in oklab, #0d2416 58%, var(--success-700) 42%);
-  --app-warning: color-mix(in oklab, var(--warning-500) 85%, white 15%);
-  --app-warning-soft: color-mix(in oklab, #2a1c05 58%, var(--warning-700) 42%);
-  --app-danger: color-mix(in oklab, var(--danger-500) 84%, white 16%);
-  --app-danger-soft: color-mix(in oklab, #2a0b10 58%, var(--danger-700) 42%);
+  --app-accent-contrast: #11151b;
+  --app-accent-soft: color-mix(in srgb, var(--app-surface) 72%, var(--plate-700));
+  --app-success: #99e2b4;
+  --app-success-soft: #19382a;
+  --app-warning: #ffd17a;
+  --app-warning-soft: #3c2c16;
+  --app-danger: #ffadb4;
+  --app-danger-soft: #43232c;
+  --app-danger-fill: #f48a95;
+  --app-danger-hover: #ffadb4;
+  --app-danger-contrast: #2a1016;
   --app-shadow-panel:
     0 1px 2px color-mix(in srgb, black 30%, transparent 70%),
     0 16px 38px color-mix(in srgb, black 34%, transparent 66%);
 }
 
+@layer components {
+  .ui-button {
+    background-color: var(--app-accent);
+    color: var(--app-accent-contrast);
+  }
+
+  @media (hover: hover) {
+    .ui-button:enabled:hover {
+      background-color: var(--app-accent-hover);
+    }
+  }
+}
+
+/* Preserve the filled danger treatment for existing buttons using bg-danger/text-white. */
+button.bg-danger {
+  background-color: var(--app-danger-fill);
+  color: var(--app-danger-contrast);
+}
+
+@media (hover: hover) {
+  button.bg-danger:enabled:hover {
+    background-color: var(--app-danger-hover);
+  }
+}
+
+:where(input, select, textarea).border-border {
+  border-color: var(--app-control-border);
+}
+
+:where(input, select, textarea).border-border:focus {
+  border-color: var(--app-focus);
+}
+
+:where(input, textarea)::placeholder {
+  color: var(--app-muted);
+  opacity: 1;
+}
+
+/* Also covers legacy controls that intentionally suppress the browser outline. */
+:focus-visible {
+  outline: 2px solid var(--app-focus);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline-color: Highlight;
+  }
+}
+
 body {
   min-height: 100vh;
-  background:
-    radial-gradient(circle at top, color-mix(in oklab, var(--app-accent) 9%, transparent 91%), transparent 26%),
-    linear-gradient(180deg, color-mix(in oklab, var(--app-bg) 97%, white 3%) 0%, var(--app-bg) 100%);
+  background: linear-gradient(180deg, var(--app-surface), var(--app-bg) 24rem) var(--app-bg);
   color: var(--app-text);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-  transition:
-    background-color 180ms ease,
-    color 180ms ease,
-    border-color 180ms ease,
-    box-shadow 180ms ease;
 }
 
 a {
@@ -292,7 +346,8 @@ a[class*="border-border"][class*="bg-surface-strong"]:hover {
 }
 
 ::selection {
-  background: color-mix(in oklab, var(--app-accent) 28%, transparent 72%);
+  background: var(--app-accent);
+  color: var(--app-accent-contrast);
 }
 
 * {
@@ -325,7 +380,6 @@ a[class*="border-border"][class*="bg-surface-strong"]:hover {
     background-color: color-mix(in oklab, var(--app-accent-soft) 64%, var(--app-surface-strong) 36%) !important;
   }
 }
-
 .interactive-link {
   transition:
     border-color 160ms ease,
@@ -353,8 +407,4 @@ a[class*="border-border"][class*="bg-surface-strong"]:hover {
     background-color: color-mix(in oklab, var(--app-accent-soft) 52%, var(--app-surface) 48%);
     box-shadow: 0 0 0 2px color-mix(in oklab, var(--app-accent) 45%, transparent 55%);
   }
-}
-
-::selection {
-  background: color-mix(in oklab, var(--app-accent) 20%, transparent 80%);
 }

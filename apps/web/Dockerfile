@@ -1,22 +1,29 @@
-FROM node:22-alpine
+FROM node:24.23.0-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS workspace
 
 WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
+COPY package.json package-lock.json ./
+COPY apps/web/package.json apps/web/package.json
+COPY packages/types/package.json packages/types/package.json
 
-COPY apps/web/package.json package.json
-COPY apps/web/tsconfig.json tsconfig.json
-COPY apps/web/next.config.ts next.config.ts
-COPY apps/web/postcss.config.js postcss.config.js
-COPY apps/web/next-env.d.ts next-env.d.ts
-COPY apps/web/vitest.config.ts vitest.config.ts
-COPY apps/web/src src
-COPY apps/web/public public
+FROM workspace AS build
+RUN npm ci --no-audit --no-fund
+COPY apps/web apps/web
 COPY packages/types packages/types
 
-RUN npm install
 ARG NEXT_PUBLIC_API_BASE_URL=same-origin
 ARG NEXT_PUBLIC_API_PORT=8000
-RUN npm run build
+RUN npm run build --workspace=meinlager-web
 
+FROM workspace AS runtime
+ENV NODE_ENV=production
+RUN npm ci --omit=dev --no-audit --no-fund
+COPY --from=build /app/packages/types/src packages/types/src
+COPY --from=build /app/apps/web/next.config.ts apps/web/next.config.ts
+COPY --from=build /app/apps/web/public apps/web/public
+COPY --from=build --chown=node:node /app/apps/web/.next apps/web/.next
+
+WORKDIR /app/apps/web
+USER node
 EXPOSE 3000
-
 CMD ["npm", "run", "start"]
