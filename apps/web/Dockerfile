@@ -22,7 +22,7 @@ COPY --from=build /app/packages/types/src packages/types/src
 COPY --from=build /app/apps/web/next.config.ts apps/web/next.config.ts
 COPY --from=build /app/apps/web/public apps/web/public
 COPY --from=build --chown=node:node /app/apps/web/.next apps/web/.next
-RUN chmod -R a+rX packages/types/src apps/web/next.config.ts apps/web/public
+RUN chmod -R a+rX apps packages
 
 WORKDIR /app/apps/web
 USER node
