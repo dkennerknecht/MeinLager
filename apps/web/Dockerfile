@@ -13,6 +13,8 @@ COPY apps/web/public public
 COPY packages/types packages/types
 
 RUN npm install
+ARG NEXT_PUBLIC_API_BASE_URL=same-origin
+ARG NEXT_PUBLIC_API_PORT=8000
 RUN npm run build
 
 EXPOSE 3000

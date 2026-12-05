@@ -374,13 +374,32 @@ export default function ItemDetailPage() {
   };
 
   const storageLocations =
-    ((storageOverview as { locations?: Array<{ id: string; name: string; code?: string | null; shelves: Array<{ id: string; code: string; drawers?: Array<{ id: string; code?: string | null; label?: string | null }> }> }> } | undefined)
+    ((storageOverview as {
+      locations?: Array<{
+        id: string;
+        name: string;
+        code?: string | null;
+        shelves: Array<{
+          id: string;
+          code: string;
+          drawers?: Array<{
+            id: string;
+            code?: string | null;
+            label?: string | null;
+            bins?: Array<{ id: string; code?: string | null }>;
+          }>;
+        }>;
+      }>;
+    } | undefined)
       ?.locations ?? []);
   const availableShelves = itemForm?.location_id
     ? storageLocations.find((location) => location.id === itemForm.location_id)?.shelves ?? []
     : [];
   const availableDrawers = itemForm?.shelf_id
     ? availableShelves.find((shelf) => shelf.id === itemForm.shelf_id)?.drawers ?? []
+    : [];
+  const availableBins = itemForm?.drawer_id
+    ? availableDrawers.find((drawer) => drawer.id === itemForm.drawer_id)?.bins ?? []
     : [];
 
   const handlePrevImage = () => {
@@ -977,7 +996,28 @@ export default function ItemDetailPage() {
               </label>
               <label className="space-y-2">
                 <span className="text-sm font-medium text-ink">Fach</span>
-                <input className={`${inputClassName} text-ink/60`} readOnly value={data.storage?.bin?.code || "Nicht gesetzt"} />
+                <select
+                  className={inputClassName}
+                  disabled={!itemForm.drawer_id || !availableBins.length}
+                  onChange={(event) =>
+                    setItemForm((current) =>
+                      current
+                        ? {
+                            ...current,
+                            bin_id: event.target.value,
+                          }
+                        : current
+                    )
+                  }
+                  value={itemForm.bin_id}
+                >
+                  <option value="">Nicht gesetzt</option>
+                  {availableBins.map((bin) => (
+                    <option key={bin.id} value={bin.id}>
+                      Fach {bin.code || bin.id}
+                    </option>
+                  ))}
+                </select>
               </label>
             </div>
           ) : (

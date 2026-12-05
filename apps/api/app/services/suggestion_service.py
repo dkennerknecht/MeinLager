@@ -7,6 +7,7 @@ from app.core.errors import api_error
 from app.models.category import Category, ItemType
 from app.models.import_export import CatalogNormalizationMode, SuggestionCatalog, SuggestionCatalogValue
 from app.models.item import Item
+from app.models.technical_fields import AttributeSetAssignment
 
 
 class SuggestionService:
@@ -148,6 +149,41 @@ class SuggestionService:
         self.db.commit()
         self.db.refresh(category)
         return category
+
+    def delete_category(self, category_id: str, force: bool = False) -> dict:
+        category = self.db.get(Category, category_id)
+        if not category:
+            raise api_error(404, "CATEGORY_NOT_FOUND", "Category not found.")
+
+        affected_items = list(self.db.scalars(select(Item).where(Item.category_id == category.id)).all())
+        affected_item_count = len(affected_items)
+
+        if not force:
+            raise api_error(
+                409,
+                "CATEGORY_DELETE_CONFIRM_REQUIRED",
+                f"Kategorie '{category.name}' ist noch {affected_item_count} Artikeln zugewiesen. Confirm deletion again, damit diese Artikel ihre Kategorie verlieren.",
+                details={"affected_items": affected_item_count},
+            )
+
+        for item in affected_items:
+            item.category_id = None
+
+        assignments = list(
+            self.db.scalars(
+                select(AttributeSetAssignment).where(AttributeSetAssignment.category_id == category.id)
+            ).all()
+        )
+        for assignment in assignments:
+            if assignment.item_type_id is not None:
+                assignment.category_id = None
+            else:
+                self.db.delete(assignment)
+
+        self.db.delete(category)
+        self.db.commit()
+
+        return {"ok": True, "affected_items": affected_item_count}
 
     def create_item_type(self, name: str, icon_name: str | None = None) -> ItemType:
         item_type = ItemType(name=name, icon_name=icon_name)

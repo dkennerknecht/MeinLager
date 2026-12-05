@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Layers3, Link2, Minus, PackageOpen, Plus, Search } from "lucide-react";
 
@@ -14,6 +14,7 @@ import { SectionCard } from "@/components/ui/section-card";
 import { updateItem } from "@/features/items/api";
 import { useItems } from "@/features/items/hooks";
 import { adjustDrawerBinCount } from "@/features/storage/api";
+import { compareStorageCodes, getShelfGroupCode } from "@/features/storage/grouping";
 import { useStorageLocation } from "@/features/storage/hooks";
 import { getApiUrl } from "@/lib/env";
 import { isNotFoundError } from "@/lib/api";
@@ -85,6 +86,7 @@ function drawerCountLabel(drawer: DrawerRef) {
 
 export default function StorageLocationPage() {
   const params = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
   const { data, isLoading, error } = useStorageLocation(params.id);
   const queryClient = useQueryClient();
   const [selectedDrawerId, setSelectedDrawerId] = useState<string | null>(null);
@@ -92,40 +94,32 @@ export default function StorageLocationPage() {
   const [assignmentMessage, setAssignmentMessage] = useState<string | null>(null);
   const [binTarget, setBinTarget] = useState("");
   const [selectedBinId, setSelectedBinId] = useState<string | null>(null);
+  const selectedShelfGroup = (searchParams.get("group") ?? "").trim().toUpperCase();
 
   const location = data as LocationDetail | undefined;
 
-  if (isLoading && !location) {
-    return <p>Lade Lagerort...</p>;
-  }
-
-  if (isNotFoundError(error)) {
-    return <NotFoundPanel kind="location" missingId={params.id} />;
-  }
-
-  if (error && !location) {
-    return <p className="text-sm text-danger">{error.message}</p>;
-  }
-
-  if (!location) {
-    return <NotFoundPanel kind="location" missingId={params.id} />;
-  }
-
   const shelves = useMemo(
     () =>
-      (location?.shelves ?? []).map((shelf) => ({
-        ...shelf,
-        drawers: [...(shelf.drawers ?? [])].sort((left, right) =>
-          String(left.code ?? "").localeCompare(String(right.code ?? ""), undefined, { numeric: true })
-        ),
-        layout_blocks: [...(shelf.layout_blocks ?? [])].sort((left, right) => left.position - right.position),
-      })),
+      [...(location?.shelves ?? [])]
+        .sort((left, right) => compareStorageCodes(left.code, right.code))
+        .map((shelf) => ({
+          ...shelf,
+          drawers: [...(shelf.drawers ?? [])].sort((left, right) => compareStorageCodes(left.code, right.code)),
+          layout_blocks: [...(shelf.layout_blocks ?? [])].sort((left, right) => left.position - right.position),
+        })),
     [location?.shelves]
   );
 
+  const filteredShelves = useMemo(() => {
+    if (!selectedShelfGroup) {
+      return shelves;
+    }
+    return shelves.filter((shelf) => getShelfGroupCode(shelf.code) === selectedShelfGroup);
+  }, [selectedShelfGroup, shelves]);
+
   const flattenedDrawers = useMemo<DrawerWithShelf[]>(
     () =>
-      shelves.flatMap((shelf) =>
+      filteredShelves.flatMap((shelf) =>
         (shelf.drawers ?? []).map((drawer) => ({
           ...drawer,
           shelf_id: shelf.id,
@@ -133,7 +127,31 @@ export default function StorageLocationPage() {
           shelf_label: shelf.label,
         }))
       ),
-    [shelves]
+    [filteredShelves]
+  );
+
+  const groupedLayoutShelves = useMemo(
+    () =>
+      selectedShelfGroup
+        ? [...filteredShelves]
+            .sort((left, right) => compareStorageCodes(right.code, left.code))
+            .filter((shelf) => (shelf.layout_blocks?.length ?? 0) > 0)
+            .map((shelf) => {
+              const sortedDrawers = [...(shelf.drawers ?? [])].sort((left, right) => compareStorageCodes(left.code, right.code));
+              const layoutBlocks = [...(shelf.layout_blocks ?? [])].sort((left, right) => left.position - right.position);
+              let offset = 0;
+              const layoutSlices = layoutBlocks.map((block) => {
+                const slotCount = block.rows * block.columns;
+                const assignedDrawers = sortedDrawers.slice(offset, offset + slotCount);
+                offset += slotCount;
+                return { ...block, slotCount, assignedDrawers };
+              });
+              const visibleCount = layoutBlocks.reduce((sum, block) => sum + block.rows * block.columns, 0);
+              const hiddenDrawerCount = Math.max(0, sortedDrawers.length - visibleCount);
+              return { ...shelf, sortedDrawers, layoutBlocks, layoutSlices, hiddenDrawerCount };
+            })
+        : [],
+    [filteredShelves, selectedShelfGroup]
   );
 
   const selectedDrawer = useMemo(
@@ -161,11 +179,24 @@ export default function StorageLocationPage() {
 
   const visibleItems = useMemo(() => {
     const items = location?.items ?? [];
-    if (!selectedDrawerId) {
+    if (selectedDrawerId) {
+      return items.filter((item) => item.drawer_id === selectedDrawerId);
+    }
+    if (!selectedShelfGroup) {
       return items;
     }
-    return items.filter((item) => item.drawer_id === selectedDrawerId);
-  }, [location?.items, selectedDrawerId]);
+    const visibleShelfIds = new Set(filteredShelves.map((shelf) => shelf.id));
+    return items.filter((item) => (item.shelf_id ? visibleShelfIds.has(item.shelf_id) : false));
+  }, [filteredShelves, location?.items, selectedDrawerId, selectedShelfGroup]);
+
+  useEffect(() => {
+    if (!selectedDrawerId) {
+      return;
+    }
+    if (!flattenedDrawers.some((drawer) => drawer.id === selectedDrawerId)) {
+      setSelectedDrawerId(null);
+    }
+  }, [flattenedDrawers, selectedDrawerId]);
 
   useEffect(() => {
     setAssignmentMessage(null);
@@ -287,18 +318,34 @@ export default function StorageLocationPage() {
     setSelectedDrawerId((current) => (current === drawerId ? null : drawerId));
   };
 
+  if (isLoading && !location) {
+    return <p>Lade Lagerort...</p>;
+  }
+
+  if (isNotFoundError(error)) {
+    return <NotFoundPanel kind="location" missingId={params.id} />;
+  }
+
+  if (error && !location) {
+    return <p className="text-sm text-danger">{error.message}</p>;
+  }
+
+  if (!location) {
+    return <NotFoundPanel kind="location" missingId={params.id} />;
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
         title={location?.code ? `${location.code} · ${location.name}` : location?.name ?? "Lagerort"}
-        subtitle="Lagerort"
+        subtitle={selectedShelfGroup ? `Lagerort · Gruppe ${selectedShelfGroup}` : "Lagerort"}
         meta={[
-          `${location?.shelves?.length ?? 0} Regale`,
+          `${filteredShelves.length} Regale`,
           `${flattenedDrawers.length} Schubladen`,
           `${drawerStats.free} frei`,
           `${drawerStats.partial} teilweise`,
           `${drawerStats.full} belegt`,
-          `${location?.items?.length ?? 0} Artikel`,
+          `${visibleItems.length} Artikel`,
           selectedDrawer ? `Aktiv ${selectedDrawer.shelf_code}-${selectedDrawer.code}` : "Alle Schubladen",
         ]}
         action={
@@ -311,29 +358,116 @@ export default function StorageLocationPage() {
       <div className="grid gap-4 xl:grid-cols-[0.9fr_1.1fr]">
         <SectionCard icon={Layers3} title="Schubladen">
           <div className="space-y-2">
-            {flattenedDrawers.map((drawer) => (
-              <button
-                className={cn(
-                  "flex w-full items-center justify-between gap-3 rounded-xl border border-border bg-surface-strong px-3 py-3 text-left transition hover:border-accent/25",
-                  selectedDrawerId === drawer.id && "border-accent/45 bg-accent-soft/40"
-                )}
-                key={drawer.id}
-                onClick={() => toggleDrawer(drawer.id)}
-                type="button"
-              >
-                <div className="min-w-0 space-y-1">
-                  <div className="text-sm font-semibold text-ink">{drawer.shelf_code || "-"}-{drawer.code || drawer.id}</div>
-                  <div className="truncate text-xs text-ink/58">{drawer.shelf_label || "Ohne Regal-Label"}</div>
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <span className={cn("h-2.5 w-2.5 rounded-full", occupancyDotClass(drawer.occupancy_state))} />
-                  <span className="min-w-[56px] text-right text-xs font-medium text-ink/72">
-                    {drawer.bin_count ? `${drawer.occupied_bin_count ?? 0}/${drawer.bin_count}` : `${drawer.item_count ?? 0}`}
-                  </span>
-                </div>
-              </button>
-            ))}
-            {!flattenedDrawers.length ? <p className="text-sm text-ink/68">Noch keine Schubladen in diesem Lagerort vorhanden.</p> : null}
+            {selectedShelfGroup ? (
+              <div className="mb-2 flex items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3 py-2">
+                <p className="text-xs font-semibold text-ink/72">Aktiver Gruppenfilter: {selectedShelfGroup}</p>
+                <Link
+                  className="rounded-lg border border-border bg-surface-strong px-2.5 py-1 text-xs font-semibold text-ink transition hover:border-accent/45 hover:text-accent"
+                  href={`/storage/locations/${params.id}`}
+                >
+                  Filter aufheben
+                </Link>
+              </div>
+            ) : null}
+            {selectedShelfGroup && groupedLayoutShelves.length
+              ? groupedLayoutShelves.map((shelf) => (
+                  <div className="space-y-3 rounded-xl border border-border bg-surface p-3" key={shelf.id}>
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-sm font-semibold text-ink">{shelf.label ? `${shelf.code} · ${shelf.label}` : `Regal ${shelf.code}`}</p>
+                      <span className="text-xs text-ink/58">{shelf.sortedDrawers.length} Schubladen</span>
+                    </div>
+                    <div className="space-y-4">
+                      {shelf.layoutSlices.map((block, blockIndex) => (
+                        <div className="space-y-2" key={`${shelf.id}-${block.position}-${blockIndex}`}>
+                          <div className="flex items-center justify-between gap-3">
+                            <p className="text-sm font-semibold text-ink">
+                              {block.columns} x {block.rows}
+                            </p>
+                            <span className="text-xs text-ink/56">{block.slotCount} Plätze</span>
+                          </div>
+                          <div className="-mx-1 overflow-x-auto px-1 pb-1">
+                            <div
+                              className="grid min-w-max gap-2 sm:min-w-0 sm:gap-3"
+                              style={{
+                                gridTemplateColumns: `repeat(${block.columns}, minmax(4.75rem, 1fr))`
+                              }}
+                            >
+                              {Array.from({ length: block.slotCount }).map((_, slotIndex) => {
+                                const drawer = block.assignedDrawers[slotIndex];
+                                if (!drawer) {
+                                  return (
+                                    <div
+                                      aria-label="Freier Layout-Slot"
+                                      className="min-h-[64px] rounded-xl border border-dashed border-border bg-surface-strong/55 px-2 py-2 sm:min-h-[76px]"
+                                      key={`empty-${shelf.id}-${block.position}-${slotIndex}`}
+                                    />
+                                  );
+                                }
+                                const isSelected = selectedDrawerId === drawer.id;
+                                return (
+                                  <button
+                                    aria-label={`Schublade ${drawer.code}, ${drawerCountLabel(drawer)} belegt`}
+                                    className={cn(
+                                      "flex min-h-[64px] flex-col items-start justify-between rounded-xl border px-2 py-2 text-left transition sm:min-h-[76px]",
+                                      isSelected && "border-accent/60 ring-2 ring-accent/20",
+                                      !isSelected && drawer.occupancy_state === "FULL" && "border-success/35 bg-success-soft/80",
+                                      !isSelected && drawer.occupancy_state === "PARTIAL" && "border-warning/35 bg-warning-soft/80",
+                                      !isSelected && (!drawer.occupancy_state || drawer.occupancy_state === "FREE") && "border-border bg-surface-strong"
+                                    )}
+                                    key={drawer.id}
+                                    onClick={() => toggleDrawer(drawer.id)}
+                                    type="button"
+                                  >
+                                    <div className="min-w-0">
+                                      <p className="truncate text-sm font-semibold text-ink">{drawer.code}</p>
+                                      <p className="truncate text-[11px] text-ink/55">
+                                        {shelf.code}-{drawer.code}
+                                      </p>
+                                    </div>
+                                    <div className="flex w-full items-center justify-between gap-2">
+                                      <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", occupancyDotClass(drawer.occupancy_state))} />
+                                      <span className="truncate text-xs font-medium text-ink/70">{drawerCountLabel(drawer)}</span>
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                      {shelf.hiddenDrawerCount ? (
+                        <p className="text-xs text-ink/60">{shelf.hiddenDrawerCount} weitere Schubladen außerhalb des Layouts vorhanden.</p>
+                      ) : null}
+                    </div>
+                  </div>
+                ))
+              : flattenedDrawers.map((drawer) => (
+                  <button
+                    className={cn(
+                      "flex w-full items-center justify-between gap-3 rounded-xl border border-border bg-surface-strong px-3 py-3 text-left transition hover:border-accent/25",
+                      selectedDrawerId === drawer.id && "border-accent/45 bg-accent-soft/40"
+                    )}
+                    key={drawer.id}
+                    onClick={() => toggleDrawer(drawer.id)}
+                    type="button"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="text-sm font-semibold text-ink">{drawer.shelf_code || "-"}-{drawer.code || drawer.id}</div>
+                      <div className="truncate text-xs text-ink/58">{drawer.shelf_label || "Ohne Regal-Label"}</div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className={cn("h-2.5 w-2.5 rounded-full", occupancyDotClass(drawer.occupancy_state))} />
+                      <span className="min-w-[56px] text-right text-xs font-medium text-ink/72">{drawerCountLabel(drawer)}</span>
+                    </div>
+                  </button>
+                ))}
+            {!flattenedDrawers.length ? (
+              <p className="text-sm text-ink/68">
+                {selectedShelfGroup
+                  ? `In Gruppe ${selectedShelfGroup} sind aktuell keine Schubladen vorhanden.`
+                  : "Noch keine Schubladen in diesem Lagerort vorhanden."}
+              </p>
+            ) : null}
           </div>
         </SectionCard>
 

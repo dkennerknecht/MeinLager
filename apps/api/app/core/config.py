@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     admin_password: str | None = None
     web_origin: str = "http://localhost:3000"
     cors_origin_regex: str | None = None
+    session_cookie_secure: bool | None = None
 
     session_cookie_name: str = Field(default="meinlager_session")
 
@@ -40,6 +41,8 @@ class Settings(BaseSettings):
 
     @property
     def secure_cookies(self) -> bool:
+        if self.session_cookie_secure is not None:
+            return self.session_cookie_secure
         return self.environment.lower() in {"production", "staging"}
 
     @property

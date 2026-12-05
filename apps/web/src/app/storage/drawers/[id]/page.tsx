@@ -40,22 +40,6 @@ export default function DrawerPage() {
     }>;
   } | undefined;
 
-  if (isLoading && !drawer) {
-    return <p>Lade Schublade...</p>;
-  }
-
-  if (isNotFoundError(error)) {
-    return <NotFoundPanel kind="drawer" missingId={params.id} />;
-  }
-
-  if (error && !drawer) {
-    return <p className="text-sm text-danger">{error.message}</p>;
-  }
-
-  if (!drawer) {
-    return <NotFoundPanel kind="drawer" missingId={params.id} />;
-  }
-
   const currentBinCount = drawer?.bin_count ?? 0;
 
   useEffect(() => {
@@ -117,6 +101,22 @@ export default function DrawerPage() {
     setBinTarget(String(normalized));
     adjustMutation.mutate(normalized);
   };
+
+  if (isLoading && !drawer) {
+    return <p>Lade Schublade...</p>;
+  }
+
+  if (isNotFoundError(error)) {
+    return <NotFoundPanel kind="drawer" missingId={params.id} />;
+  }
+
+  if (error && !drawer) {
+    return <p className="text-sm text-danger">{error.message}</p>;
+  }
+
+  if (!drawer) {
+    return <NotFoundPanel kind="drawer" missingId={params.id} />;
+  }
 
   return (
     <div className="space-y-6">

@@ -46,12 +46,15 @@ beforeEach(() => {
 });
 
 test("App shell renders navigation and opens mobile sheet", () => {
-  render(
+  const { container } = render(
     <AppShell>
       <div>Inhalt</div>
     </AppShell>
   );
 
+  const mobileBrandHeading = container.querySelector("header.lg\\:hidden h1");
+  expect(mobileBrandHeading).toBeTruthy();
+  expect(mobileBrandHeading).toHaveTextContent("MeinLager");
   expect(screen.getAllByText("Dashboard").length).toBeGreaterThan(0);
   expect(screen.getAllByText("Artikel").length).toBeGreaterThan(0);
 

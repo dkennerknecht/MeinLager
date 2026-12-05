@@ -18,6 +18,7 @@ class StorageService:
         locations = self.repo.list_locations()
         shelves = self.repo.list_shelves()
         drawers = self.repo.list_drawers()
+        bins = self.repo.list_bins()
         assignments = self.repo.list_assignments()
         items_by_shelf = defaultdict(list)
         for assignment in assignments:
@@ -29,6 +30,12 @@ class StorageService:
                         "manufacturer": assignment.item.manufacturer,
                     }
                 )
+        bins_by_drawer = defaultdict(list)
+        for bin_entry in bins:
+            if not bin_entry.drawer_id:
+                continue
+            bins_by_drawer[str(bin_entry.drawer_id)].append({"id": str(bin_entry.id), "code": bin_entry.code})
+
         drawers_by_shelf = defaultdict(list)
         for drawer in drawers:
             drawers_by_shelf[str(drawer.shelf_id)].append(
@@ -37,6 +44,7 @@ class StorageService:
                     "code": drawer.code,
                     "label": drawer.code,
                     "name": drawer.code,
+                    "bins": bins_by_drawer[str(drawer.id)],
                 }
             )
         shelf_map = defaultdict(list)
@@ -46,6 +54,7 @@ class StorageService:
                     "id": str(shelf.id),
                     "code": shelf.code,
                     "label": shelf.label or shelf.code,
+                    "layout_blocks": self._normalize_layout_blocks(shelf.layout_blocks),
                     "drawers": drawers_by_shelf[str(shelf.id)],
                     "items": items_by_shelf[str(shelf.id)],
                 }

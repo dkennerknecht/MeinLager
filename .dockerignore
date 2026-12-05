@@ -1,0 +1,8 @@
+.git
+.env
+data
+infra/edge/state
+infra/edge/.env
+.venv*
+**/node_modules
+**/.next

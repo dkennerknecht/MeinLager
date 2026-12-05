@@ -696,7 +696,9 @@ export default function AdminStoragePage() {
                       />
 
                       <div className="space-y-3 pl-0 md:pl-4">
-                        {location.shelves.map((shelf, shelfIndex) => {
+                        {[...location.shelves]
+                          .sort((left, right) => left.code.localeCompare(right.code, "de", { numeric: true, sensitivity: "base" }))
+                          .map((shelf, shelfIndex) => {
                       const shelfEdit = shelfEdits[shelf.id] ?? {
                         code: shelf.code,
                         label: shelf.label ?? "",

@@ -17,10 +17,12 @@ MeinLager ist ein produktionsfähiges Monorepo fuer Lagerverwaltung mit FastAPI,
 4. Migrationen: `make migrate`
 5. Seeds: `make seed`
 
-## Standard-Ports
+Bei frischer Umgebung werden Daten unter `./data` als Bind-Mounts abgelegt (`postgres`, `uploads`, `backups`).
 
-- Web: `http://localhost:3000`
-- API: `http://localhost:8000`
+## Standard-Ports (Debug)
+
+- Web: `http://localhost:3000` (localhost-only binding)
+- API: `http://localhost:8000` (localhost-only binding)
 - Health: `http://localhost:8000/health`
 
 ## ENV
@@ -31,6 +33,7 @@ Wichtige Variablen:
 - `SESSION_SECRET`
 - `APP_BASE_URL`
 - `API_BASE_URL`
+- `HOST_DATA_DIR` (optional, Default: `./data`)
 - `UPLOAD_DIR`
 - `BACKUP_DIR`
 - `BACKUP_RETENTION_DAYS`
@@ -48,9 +51,29 @@ Wichtige Variablen:
 
 Wenn `ADMIN_EMAIL` und `ADMIN_PASSWORD` gesetzt sind, legt der Seed einen Admin-Benutzer an.
 
+## Named Volumes zu Bind-Mounts migrieren
+
+Falls du zuvor Named Volumes im Hauptstack genutzt hast, migriere mit:
+
+1. `make migrate-bind-mounts`
+
+Das Skript:
+
+- stoppt den Hauptstack (`docker compose down`)
+- erstellt Snapshot-Backups der alten Volumes unter `data/_migration_backups/<timestamp>/`
+- kopiert Daten nach `data/postgres`, `data/uploads`, `data/backups`
+- startet den Stack wieder (`docker compose up -d`)
+
+Sicherheitsverhalten:
+
+- Wenn ein Zielordner bereits Daten enthaelt, wird abgebrochen (kein stilles Ueberschreiben).
+- Mit `FORCE_OVERWRITE=1 make migrate-bind-mounts` werden nicht-leere Ziele zuerst als Zusatz-Snapshot gesichert und dann sauber ueberschrieben.
+- Alte Named Volumes erst loeschen, wenn die Anwendung nach der Migration geprueft wurde.
+
 ## Deployment
 
-- Nginx-Konfiguration: [infra/docker/nginx/meinlager.conf](/Users/dkennerknecht/MeinLager/infra/docker/nginx/meinlager.conf)
+- Unabhaengiger Edge-Stack (Nginx + step-ca): [infra/edge/README.md](/Users/dkennerknecht/MeinLager/infra/edge/README.md)
+- Legacy Nginx-Konfiguration: [infra/docker/nginx/meinlager.conf](/Users/dkennerknecht/MeinLager/infra/docker/nginx/meinlager.conf)
 - Deployment-Skript: [infra/scripts/deploy.sh](/Users/dkennerknecht/MeinLager/infra/scripts/deploy.sh)
 - Bootstrap-Skript: [infra/scripts/bootstrap.sh](/Users/dkennerknecht/MeinLager/infra/scripts/bootstrap.sh)
 - Daily-Backup-Skript (Cron): [infra/scripts/backup_daily.sh](/Users/dkennerknecht/MeinLager/infra/scripts/backup_daily.sh)

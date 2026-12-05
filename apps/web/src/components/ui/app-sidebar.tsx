@@ -42,8 +42,7 @@ export function AppSidebar({
           </span>
           {!collapsed ? (
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-accent">MeinLager</p>
-              <h1 className="text-lg font-semibold text-ink">{t("shell.workspace")}</h1>
+              <h1 className="text-[2rem] font-black leading-none tracking-[-0.02em] text-accent">MeinLager</h1>
             </div>
           ) : null}
         </div>

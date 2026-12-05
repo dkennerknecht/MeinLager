@@ -1,4 +1,5 @@
 PYTHON_API := $(if $(wildcard .venv-api/bin/python),.venv-api/bin/python,python3)
+EDGE_ENV_FILE := $(if $(wildcard infra/edge/.env),--env-file infra/edge/.env,)
 
 up:
 	docker compose up -d
@@ -9,11 +10,32 @@ down:
 build:
 	docker compose build
 
+prepare-data-dirs:
+	mkdir -p data/postgres data/uploads data/attachments data/backups
+
 logs:
 	docker compose logs -f
 
 ps:
 	docker compose ps
+
+edge-bootstrap:
+	./infra/edge/scripts/bootstrap.sh
+
+edge-up:
+	docker compose $(EDGE_ENV_FILE) -f infra/edge/docker-compose.yml up -d
+
+edge-down:
+	docker compose $(EDGE_ENV_FILE) -f infra/edge/docker-compose.yml down
+
+edge-logs:
+	docker compose $(EDGE_ENV_FILE) -f infra/edge/docker-compose.yml logs -f
+
+edge-ps:
+	docker compose $(EDGE_ENV_FILE) -f infra/edge/docker-compose.yml ps
+
+edge-cert-renew:
+	docker compose $(EDGE_ENV_FILE) -f infra/edge/docker-compose.yml run --rm -e ONE_SHOT=1 cert-renewer
 
 migrate:
 	docker compose run --rm api alembic upgrade head
@@ -23,6 +45,9 @@ makemigration:
 
 seed:
 	docker compose run --rm api python -m app.seed
+
+migrate-bind-mounts:
+	./infra/scripts/migrate_named_volumes_to_bind_mounts.sh
 
 test-api:
 	docker compose run --rm api pytest

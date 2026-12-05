@@ -12,7 +12,7 @@ import { useI18n } from "@/components/ui/i18n-provider";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
 import { StatusPill } from "@/components/ui/status-pill";
-import { apiFetch } from "@/lib/api";
+import { ApiRequestError, apiFetch } from "@/lib/api";
 import { useMeta } from "@/features/items/hooks";
 import { addAttributeToSet, assignAttributeSet, createAttributeSet, updateAttribute } from "@/features/technical-fields/api";
 import { useAttributeSets } from "@/features/technical-fields/hooks";
@@ -63,6 +63,13 @@ export default function AdminTechnicalFieldsPage() {
   const [editingAttributes, setEditingAttributes] = useState<Record<string, AttributeDraft>>({});
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [deleteCategoryIntent, setDeleteCategoryIntent] = useState<{
+    id: string;
+    name: string;
+    force: boolean;
+    message: string | null;
+    affectedItems: number | null;
+  } | null>(null);
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ["attribute-sets"] });
@@ -97,6 +104,43 @@ export default function AdminTechnicalFieldsPage() {
       await refresh();
     },
     onError: (error: Error) => setErrorMessage(error.message)
+  });
+
+  const deleteCategoryMutation = useMutation({
+    mutationFn: ({ id, force }: { id: string; force: boolean }) =>
+      apiFetch<{ ok: boolean; affected_items: number }>(`/api/v1/admin/categories/${id}`, {
+        method: "DELETE",
+        searchParams: { force: force ? "true" : undefined },
+      }),
+    onSuccess: async (result) => {
+      setDeleteCategoryIntent(null);
+      setStatusMessage(
+        result.affected_items
+          ? `Kategorie gelöscht. ${result.affected_items} Artikel haben jetzt keine Kategorie mehr.`
+          : "Kategorie gelöscht."
+      );
+      setErrorMessage(null);
+      await refresh();
+    },
+    onError: (error: Error) => {
+      if (error instanceof ApiRequestError && error.status === 409 && error.message.includes("Confirm deletion again")) {
+        const countMatch = error.message.match(/ist noch (\d+) Artikeln/i);
+        const affectedItems = countMatch ? Number(countMatch[1]) : null;
+        setDeleteCategoryIntent((current) =>
+          current
+            ? {
+                ...current,
+                force: true,
+                message: error.message,
+                affectedItems,
+              }
+            : null
+        );
+        return;
+      }
+      setDeleteCategoryIntent(null);
+      setErrorMessage(error.message);
+    },
   });
 
   const createTypeMutation = useMutation({
@@ -158,6 +202,11 @@ export default function AdminTechnicalFieldsPage() {
     }
   };
 
+  const runCategoryDelete = (categoryId: string, force = false) => {
+    setErrorMessage(null);
+    deleteCategoryMutation.mutate({ id: categoryId, force });
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -211,17 +260,68 @@ export default function AdminTechnicalFieldsPage() {
             {(meta?.categories ?? []).map((category) => {
               const Icon = getNamedIcon(category.icon_name, "Boxes");
               return (
-                <DataRow
-                  key={category.id}
-                  meta={<StatusPill tone="accent">Kategorie</StatusPill>}
-                  description={category.id}
-                  title={
-                    <span className="inline-flex items-center gap-2">
-                      <Icon className="h-4 w-4 text-accent-strong" />
-                      {category.name}
-                    </span>
-                  }
-                />
+                <div className="space-y-2" key={category.id}>
+                  <DataRow
+                    action={
+                      <button
+                        className="inline-flex items-center gap-2 rounded-full border border-danger/35 px-4 py-2 text-sm text-danger transition hover:border-danger/60 hover:bg-danger-soft disabled:opacity-50"
+                        disabled={deleteCategoryMutation.isPending}
+                        onClick={() => {
+                          setDeleteCategoryIntent({
+                            id: category.id,
+                            name: category.name,
+                            force: false,
+                            message: null,
+                            affectedItems: null,
+                          });
+                          runCategoryDelete(category.id, false);
+                        }}
+                        type="button"
+                      >
+                        Kategorie löschen
+                      </button>
+                    }
+                    meta={<StatusPill tone="accent">Kategorie</StatusPill>}
+                    description={category.id}
+                    title={
+                      <span className="inline-flex items-center gap-2">
+                        <Icon className="h-4 w-4 text-accent-strong" />
+                        {category.name}
+                      </span>
+                    }
+                  />
+                  {deleteCategoryIntent?.id === category.id ? (
+                    <div className="space-y-2 rounded-2xl border border-danger/35 bg-danger-soft px-4 py-3">
+                      <p className="text-sm font-semibold text-danger">
+                        {deleteCategoryIntent.message ??
+                          `Kategorie '${deleteCategoryIntent.name}' wird geprüft...`}
+                      </p>
+                      <p className="text-xs text-danger/90">
+                        {deleteCategoryIntent.force
+                          ? `${deleteCategoryIntent.affectedItems ?? 0} Artikel verlieren bei Bestätigung ihre Kategorie.`
+                          : "Bitte warten..."}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          className="rounded-full border border-danger px-4 py-2 text-sm font-medium text-danger transition hover:bg-danger-soft disabled:opacity-50"
+                          disabled={!deleteCategoryIntent.force || deleteCategoryMutation.isPending}
+                          onClick={() => runCategoryDelete(category.id, deleteCategoryIntent.force)}
+                          type="button"
+                        >
+                          {deleteCategoryIntent.force ? "Löschen endgültig bestätigen" : "Wird vorbereitet..."}
+                        </button>
+                        <button
+                          className="rounded-full border border-border px-4 py-2 text-sm"
+                          disabled={deleteCategoryMutation.isPending}
+                          onClick={() => setDeleteCategoryIntent(null)}
+                          type="button"
+                        >
+                          Abbrechen
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
               );
             })}
           </div>

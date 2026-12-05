@@ -1,0 +1,64 @@
+services:
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: edge-nginx
+    restart: unless-stopped
+    depends_on:
+      - step-ca
+    command: ["/bin/sh", "/scripts/nginx-entrypoint.sh"]
+    ports:
+      - "${EDGE_HTTP_PORT:-80}:80"
+      - "${EDGE_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./scripts/nginx-entrypoint.sh:/scripts/nginx-entrypoint.sh:ro
+      - ./state/nginx/certs:/etc/nginx/certs
+      - ./state/nginx/logs:/var/log/nginx
+      - ./state/acme-webroot:/var/www/certbot
+    environment:
+      NGINX_CERT_CHECK_INTERVAL_SECONDS: ${NGINX_CERT_CHECK_INTERVAL_SECONDS:-30}
+    networks:
+      edge:
+        aliases:
+          - meinlager.home
+          - api.meinlager.home
+          - worklog.home
+
+  step-ca:
+    image: smallstep/step-ca:latest
+    container_name: edge-step-ca
+    restart: unless-stopped
+    volumes:
+      - ./state/step:/home/step
+    networks:
+      - edge
+
+  cert-renewer:
+    image: certbot/certbot:latest
+    container_name: edge-cert-renewer
+    restart: unless-stopped
+    depends_on:
+      - nginx
+      - step-ca
+    entrypoint: ["/bin/sh", "/scripts/edge-cert-renewer.sh"]
+    environment:
+      CERTBOT_EMAIL: ${CERTBOT_EMAIL:-admin@meinlager.home}
+      CERTBOT_PRIMARY_DOMAIN: ${CERTBOT_PRIMARY_DOMAIN:-meinlager.home}
+      CERTBOT_DOMAINS: ${CERTBOT_DOMAINS:-meinlager.home,api.meinlager.home,worklog.home}
+      ACME_DIRECTORY_URL: ${ACME_DIRECTORY_URL:-https://step-ca:9000/acme/acme/directory}
+      REQUESTS_CA_BUNDLE: /step-root/root_ca.crt
+      RENEW_INTERVAL_SECONDS: ${RENEW_INTERVAL_SECONDS:-43200}
+    volumes:
+      - ./scripts/edge-cert-renewer.sh:/scripts/edge-cert-renewer.sh:ro
+      - ./scripts/issue-or-renew.sh:/scripts/issue-or-renew.sh:ro
+      - ./state/acme:/etc/letsencrypt
+      - ./state/acme-webroot:/var/www/certbot
+      - ./state/nginx/certs:/etc/nginx/certs
+      - ./state/step/certs/root_ca.crt:/step-root/root_ca.crt:ro
+    networks:
+      - edge
+
+networks:
+  edge:
+    external: true
+    name: edge

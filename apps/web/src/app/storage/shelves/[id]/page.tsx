@@ -61,22 +61,6 @@ export default function ShelfPage() {
       }
     | undefined;
 
-  if (isLoading && !shelf) {
-    return <p>Lade Regal...</p>;
-  }
-
-  if (isNotFoundError(error)) {
-    return <NotFoundPanel kind="shelf" missingId={params.id} />;
-  }
-
-  if (error && !shelf) {
-    return <p className="text-sm text-danger">{error.message}</p>;
-  }
-
-  if (!shelf) {
-    return <NotFoundPanel kind="shelf" missingId={params.id} />;
-  }
-
   const overview = storageOverview as
     | {
         locations?: Array<{
@@ -276,6 +260,22 @@ export default function ShelfPage() {
     }
     return "bg-ink/28";
   };
+
+  if (isLoading && !shelf) {
+    return <p>Lade Regal...</p>;
+  }
+
+  if (isNotFoundError(error)) {
+    return <NotFoundPanel kind="shelf" missingId={params.id} />;
+  }
+
+  if (error && !shelf) {
+    return <p className="text-sm text-danger">{error.message}</p>;
+  }
+
+  if (!shelf) {
+    return <NotFoundPanel kind="shelf" missingId={params.id} />;
+  }
 
   return (
     <div className="space-y-6">

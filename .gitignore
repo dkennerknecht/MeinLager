@@ -201,6 +201,9 @@ test-results/
 data/
 apps/api/uploads/
 apps/web/.turbo/
+infra/edge/.env
+infra/edge/state/*
+!infra/edge/state/.gitkeep
 apps/api/ml/runs/*
 !apps/api/ml/runs/.gitkeep
 apps/api/ml/models/*

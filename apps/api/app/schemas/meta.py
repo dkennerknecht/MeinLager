@@ -17,6 +17,11 @@ class CategoryUpdate(BaseModel):
     icon_name: str | None = None
 
 
+class CategoryDeleteResponse(BaseModel):
+    ok: bool = True
+    affected_items: int = 0
+
+
 class ItemTypeResponse(BaseModel):
     id: str
     name: str

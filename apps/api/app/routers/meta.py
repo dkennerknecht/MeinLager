@@ -5,6 +5,7 @@ from app.core.database import get_db
 from app.core.dependencies import require_role
 from app.schemas.meta import (
     CategoryCreate,
+    CategoryDeleteResponse,
     CategoryResponse,
     CategoryUpdate,
     ItemTypeCreate,
@@ -119,6 +120,12 @@ def create_category(payload: CategoryCreate, db: Session = Depends(get_db), _=De
 def update_category(category_id: str, payload: CategoryUpdate, db: Session = Depends(get_db), _=Depends(require_role("ADMINISTRATOR"))):
     category = SuggestionService(db).update_category(category_id, payload.name, payload.icon_name)
     return CategoryResponse(id=str(category.id), name=category.name, icon_name=category.icon_name)
+
+
+@router.delete("/admin/categories/{category_id}", response_model=CategoryDeleteResponse)
+def delete_category(category_id: str, force: bool = False, db: Session = Depends(get_db), _=Depends(require_role("ADMINISTRATOR"))):
+    result = SuggestionService(db).delete_category(category_id, force=force)
+    return CategoryDeleteResponse(**result)
 
 
 @router.get("/admin/item-types", response_model=list[ItemTypeResponse])

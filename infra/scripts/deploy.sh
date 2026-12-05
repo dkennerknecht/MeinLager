@@ -7,7 +7,7 @@ cd "${APP_ROOT}"
 command -v docker >/dev/null 2>&1 || { echo "docker is required"; exit 1; }
 docker compose version >/dev/null 2>&1 || { echo "docker compose is required"; exit 1; }
 
-mkdir -p data/uploads data/attachments data/backups
+mkdir -p data/postgres data/uploads data/attachments data/backups
 
 if [[ ! -f .env ]]; then
   echo ".env is required in ${APP_ROOT}"
