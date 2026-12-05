@@ -1,3 +1,6 @@
+import asyncio
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -6,11 +9,26 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.config import settings
 from app.core.logging import configure_logging
-from app.routers import admin_ai_training, admin_backups, admin_users, ai, auth, custom_fields, health, import_export, inventory, items, media, meta, reservations, storage, technical_fields, users
+from app.routers import admin_ai_training, admin_backups, admin_users, ai, auth, capture, custom_fields, health, import_export, inventory, items, media, meta, reservations, storage, technical_fields, users
+from app.services.capture_worker import run_capture_worker
 
 configure_logging()
 
-app = FastAPI(title="MeinLager API", version="0.1.0")
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    if not settings.capture_ai_available or settings.environment == "test":
+        yield
+        return
+    stop = asyncio.Event()
+    task = asyncio.create_task(run_capture_worker(stop))
+    try:
+        yield
+    finally:
+        stop.set()
+        await task
+
+
+app = FastAPI(title="MeinLager API", version="0.1.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings.web_origin, settings.app_base_url],
@@ -79,6 +97,7 @@ async def http_exception_handler(_: Request, exc: HTTPException) -> JSONResponse
 
 app.include_router(health.router)
 app.include_router(auth.router)
+app.include_router(capture.router)
 app.include_router(meta.router)
 app.include_router(items.router)
 app.include_router(storage.router)

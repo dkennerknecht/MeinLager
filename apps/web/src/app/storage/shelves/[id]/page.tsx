@@ -11,6 +11,7 @@ import { DataRow } from "@/components/ui/data-row";
 import { NotFoundPanel } from "@/components/ui/not-found-panel";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
+import { CaptureStartLink } from "@/features/capture/capture-access";
 import { updateItem } from "@/features/items/api";
 import { useItems } from "@/features/items/hooks";
 import { adjustDrawerBinCount } from "@/features/storage/api";
@@ -280,6 +281,7 @@ export default function ShelfPage() {
   return (
     <div className="space-y-6">
       <PageHeader
+        action={<CaptureStartLink id={params.id} kind="shelf" />}
         title={shelf?.label ? `${shelf.code} · ${shelf.label}` : `Regal ${shelf?.code ?? params.id}`}
         subtitle="Regalinhalt"
         description="Schubladen und alle direkt diesem Regal zugeordneten Artikel."

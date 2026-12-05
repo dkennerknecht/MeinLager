@@ -10,6 +10,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
 import { NotFoundPanel } from "@/components/ui/not-found-panel";
+import { CaptureStartLink } from "@/features/capture/capture-access";
 import { updateItem } from "@/features/items/api";
 import { adjustDrawerBinCount } from "@/features/storage/api";
 import { useDrawer } from "@/features/storage/hooks";
@@ -121,6 +122,7 @@ export default function DrawerPage() {
   return (
     <div className="space-y-6">
       <PageHeader
+        action={<CaptureStartLink id={params.id} kind="drawer" />}
         title={`Schublade ${drawer?.code ?? params.id}`}
         subtitle="Schubladeninhalt"
         description="Inhalt der ausgewählten Schublade inklusive aller belegten Plätze."

@@ -173,9 +173,12 @@ export default function ItemsPage() {
         description="Suche, Bestand, Warnmarker und schnelle Navigation auf Detailseiten."
         meta={[...(result ? [`${result.total} Treffer`] : []), ...(quickFilterLabel ? [`Filter ${quickFilterLabel}`] : [])]}
         action={canWriteItems ? (
-          <Link className="rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-accent-contrast shadow-sm" href="/items/new">
-            Neuer Artikel
-          </Link>
+          <>
+            <Link className="rounded-xl border border-border px-4 py-2.5 text-sm font-medium" href="/capture/drafts">Meine Entwürfe</Link>
+            <Link className="rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-accent-contrast shadow-sm" href="/items/new">
+              Neuer Artikel
+            </Link>
+          </>
         ) : null}
       />
       {statusMessage ? <p className="rounded-xl border border-success/35 bg-success-soft px-4 py-3 text-sm text-success">{statusMessage}</p> : null}

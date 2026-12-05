@@ -104,6 +104,12 @@ class PostgresRestore:
             ]
             if connection.execute("SELECT to_regclass('public.ai_training_samples')").fetchone()[0]:
                 queries.append("SELECT image_path FROM public.ai_training_samples")
+            if connection.execute("SELECT to_regclass('public.capture_drafts')").fetchone()[0]:
+                queries.append("SELECT photo_path FROM public.capture_drafts WHERE photo_path IS NOT NULL")
+                connection.execute(
+                    "UPDATE public.capture_drafts SET suggestion_status = 'queued', "
+                    "suggestion_claim = NULL, suggestion_started_at = NULL WHERE suggestion_status = 'processing'"
+                )
             for query in queries:
                 with connection.cursor(name="restore_upload_check") as cursor:
                     cursor.execute(query)

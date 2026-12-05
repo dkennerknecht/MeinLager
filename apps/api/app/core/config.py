@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     oidc_client_secret: str | None = None
     openai_api_key: str | None = None
     openai_image_count_model: str = "gpt-4.1"
+    capture_ai_enabled: bool = True
+    capture_ai_model: str = "gpt-4.1-mini"
     ai_count_provider: str = "openai"
     count_ml_model_path: str = "apps/api/ml/models/count-regressor.user22.pkl"
     count_ml_reports_dir: str = "apps/api/ml/reports"
@@ -39,6 +41,10 @@ class Settings(BaseSettings):
     @property
     def upload_root(self) -> Path:
         return Path(self.upload_dir)
+
+    @property
+    def capture_ai_available(self) -> bool:
+        return self.capture_ai_enabled and bool(self.openai_api_key)
 
     @property
     def secure_cookies(self) -> bool:

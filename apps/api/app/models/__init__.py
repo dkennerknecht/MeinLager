@@ -3,6 +3,7 @@ from app.models.ai_training import AiTrainingRun, AiTrainingRunStatus, AiTrainin
 from app.models.audit import AuditLog
 from app.models.auth_session import AuthSession
 from app.models.backup import BackupOperationLock, BackupSnapshot, BackupSnapshotKind, BackupSnapshotStatus, RestoreRun, RestoreRunStatus
+from app.models.capture_draft import CaptureDraft
 from app.models.category import Category, ItemType
 from app.models.custom_fields import (
     CustomField,
@@ -60,6 +61,7 @@ __all__ = [
     "BackupSnapshot",
     "BackupSnapshotKind",
     "BackupSnapshotStatus",
+    "CaptureDraft",
     "CatalogNormalizationMode",
     "Category",
     "CustomField",

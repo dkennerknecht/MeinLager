@@ -9,6 +9,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.dependencies import get_current_user, require_role
 from app.core.roles import has_required_role
+from app.models.capture_draft import CaptureDraft
 from app.models.import_export import ExportRun, ExportRunStatus
 from app.models.media import ItemImage
 from app.models.user import User
@@ -83,6 +84,12 @@ def get_image(relative_path: str, db: Session = Depends(get_db), user: User = De
             raise _not_found()
     elif namespace == "avatars":
         if owner_id != user.id or relative_path != user.avatar_relative_path:
+            raise _not_found()
+    elif namespace == "capture":
+        if not has_required_role((role.name for role in user.roles), "EDITOR"):
+            raise _not_found()
+        draft = db.get(CaptureDraft, owner_id)
+        if draft is None or draft.owner_id != user.id or draft.photo_path != relative_path:
             raise _not_found()
     else:
         raise _not_found()

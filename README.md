@@ -79,6 +79,7 @@ Sicherheitsverhalten:
 - [Unabhaengiger Edge-Stack (Nginx + step-ca)](infra/edge/README.md)
 - [Deployment-Skript](infra/scripts/deploy.sh)
 - [Backup und Wiederherstellung](docs/backup-restore.md)
+- [Schnellerfassung mit dem iPhone](docs/schnellerfassung.md)
 
 ## Hinweise
 

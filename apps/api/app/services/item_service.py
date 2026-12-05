@@ -98,7 +98,7 @@ class ItemService:
             for item in items
         ]
 
-    def create_item(self, payload: dict, actor_user: User | None = None) -> Item:
+    def create_item(self, payload: dict, actor_user: User | None = None, *, commit: bool = True) -> Item:
         self._validate_references(payload)
         initial_stock = payload.pop("initial_stock", None)
         item = Item(
@@ -142,8 +142,10 @@ class ItemService:
             title="Artikel erstellt",
             description=item.name,
         )
-        self.db.commit()
-        return self.repo.get(str(item.id))
+        if commit:
+            self.db.commit()
+            return self.repo.get(str(item.id))
+        return item
 
     def get_item(self, item_id: str) -> Item:
         item = self.repo.get(item_id)
