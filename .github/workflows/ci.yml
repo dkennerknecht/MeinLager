@@ -148,5 +148,15 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+      - name: Restrict checkout permissions like the production host
+        if: ${{ matrix.image == 'web' }}
+        run: chmod -R go-rwx apps/web packages/types
       - name: Verify production image builds
-        run: docker build --file "${{ matrix.dockerfile }}" "${{ matrix.context }}"
+        run: docker build --tag "meinlager-ci-${{ matrix.image }}" --file "${{ matrix.dockerfile }}" "${{ matrix.context }}"
+      - name: Smoke-test the non-root production web server
+        if: ${{ matrix.image == 'web' }}
+        run: |
+          docker run --detach --name meinlager-ci-web --publish 127.0.0.1:3000:3000 meinlager-ci-web
+          trap 'docker logs meinlager-ci-web; docker rm -f meinlager-ci-web' EXIT
+          curl --retry 20 --retry-connrefused --retry-delay 1 --max-time 5 --fail --silent --show-error \
+            --output /dev/null http://127.0.0.1:3000/login
