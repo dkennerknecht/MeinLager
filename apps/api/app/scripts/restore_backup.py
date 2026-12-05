@@ -110,6 +110,12 @@ class PostgresRestore:
                     "UPDATE public.capture_drafts SET suggestion_status = 'queued', "
                     "suggestion_claim = NULL, suggestion_started_at = NULL WHERE suggestion_status = 'processing'"
                 )
+            if connection.execute("SELECT to_regclass('public.item_image_edits')").fetchone()[0]:
+                queries.append("SELECT relative_path FROM public.item_image_edits WHERE relative_path IS NOT NULL")
+                connection.execute(
+                    "UPDATE public.item_image_edits SET status = 'failed', error_code = 'interrupted', "
+                    "started_at = NULL WHERE status IN ('queued', 'processing')"
+                )
             for query in queries:
                 with connection.cursor(name="restore_upload_check") as cursor:
                     cursor.execute(query)

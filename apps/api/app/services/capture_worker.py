@@ -1,4 +1,3 @@
-import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
@@ -59,16 +58,3 @@ def process_next_capture() -> bool:
         )
         db.commit()
     return True
-
-
-async def run_capture_worker(stop: asyncio.Event) -> None:
-    while not stop.is_set():
-        try:
-            if await asyncio.to_thread(process_next_capture):
-                continue
-        except Exception:
-            logger.exception("Capture queue unavailable.")
-        try:
-            await asyncio.wait_for(stop.wait(), timeout=3)
-        except TimeoutError:
-            pass

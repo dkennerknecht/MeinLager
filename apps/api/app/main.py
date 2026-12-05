@@ -9,23 +9,29 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.config import settings
 from app.core.logging import configure_logging
-from app.routers import admin_ai_training, admin_backups, admin_users, ai, auth, capture, custom_fields, health, import_export, inventory, items, media, meta, reservations, storage, technical_fields, users
-from app.services.capture_worker import run_capture_worker
+from app.routers import admin_ai_training, admin_backups, admin_users, ai, auth, capture, custom_fields, health, import_export, inventory, item_image_edits, items, media, meta, reservations, storage, technical_fields, users
+from app.services.capture_worker import process_next_capture
+from app.services.item_photo_edits import process_next_photo_edit
+from app.services.job_runner import run_job_worker
 
 configure_logging()
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    if not settings.capture_ai_available or settings.environment == "test":
+    if settings.environment == "test":
         yield
         return
     stop = asyncio.Event()
-    task = asyncio.create_task(run_capture_worker(stop))
+    workers = []
+    if settings.capture_ai_available:
+        workers.append(asyncio.create_task(run_job_worker(stop, process_next_capture, "capture suggestions")))
+    if settings.item_photo_ai_available:
+        workers.append(asyncio.create_task(run_job_worker(stop, process_next_photo_edit, "item photo edits")))
     try:
         yield
     finally:
         stop.set()
-        await task
+        await asyncio.gather(*workers)
 
 
 app = FastAPI(title="MeinLager API", version="0.1.0", lifespan=lifespan)
@@ -100,6 +106,7 @@ app.include_router(auth.router)
 app.include_router(capture.router)
 app.include_router(meta.router)
 app.include_router(items.router)
+app.include_router(item_image_edits.router)
 app.include_router(storage.router)
 app.include_router(reservations.router)
 app.include_router(inventory.router)

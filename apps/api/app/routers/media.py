@@ -11,7 +11,7 @@ from app.core.dependencies import get_current_user, require_role
 from app.core.roles import has_required_role
 from app.models.capture_draft import CaptureDraft
 from app.models.import_export import ExportRun, ExportRunStatus
-from app.models.media import ItemImage
+from app.models.media import ItemImage, ItemImageEdit
 from app.models.user import User
 
 router = APIRouter(tags=["media"])
@@ -90,6 +90,12 @@ def get_image(relative_path: str, db: Session = Depends(get_db), user: User = De
             raise _not_found()
         draft = db.get(CaptureDraft, owner_id)
         if draft is None or draft.owner_id != user.id or draft.photo_path != relative_path:
+            raise _not_found()
+    elif namespace == "item-edits":
+        if not has_required_role((role.name for role in user.roles), "VIEWER"):
+            raise _not_found()
+        edit = db.get(ItemImageEdit, owner_id)
+        if edit is None or edit.status != "ready" or edit.relative_path != relative_path:
             raise _not_found()
     else:
         raise _not_found()

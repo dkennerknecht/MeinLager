@@ -31,6 +31,7 @@ import {
 } from "@/features/items/api";
 import { useItem, useItemHistory, useMeta } from "@/features/items/hooks";
 import { ItemImageDialog } from "@/features/items/item-image-dialog";
+import { ItemPhotoEdit } from "@/features/items/item-photo-edit";
 import type { ItemDetail } from "@/features/items/types";
 import type { AiCountRun } from "@/features/ai/types";
 import { ITEM_IMAGE_MAX_COUNT, ITEM_IMAGE_MAX_FILE_SIZE_MB, validateItemImageFiles } from "@/features/items/upload-validation";
@@ -589,6 +590,9 @@ export default function ItemDetailPage() {
                 </button>
               ))}
             </div>
+          ) : null}
+          {primaryImage && primaryImageUrl ? (
+            <ItemPhotoEdit canEdit={canEditItem} imageId={primaryImage.id} itemId={params.id} key={primaryImage.id} originalUrl={primaryImageUrl} />
           ) : null}
           {isEditingItem ? (
             <UploadDropzone

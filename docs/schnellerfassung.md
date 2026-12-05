@@ -10,3 +10,9 @@ Fotos aus der Mediathek sind ebenfalls möglich. JPEG, PNG, WebP, AVIF und HEIC/
 Entwürfe sind nur im eigenen Konto mit Schreibrechten sichtbar. Das Foto wird vor der KI-Anfrage gespeichert. Die API arbeitet die Datenbank-Warteschlange nach einem Neustart weiter ab. Unklare oder ausgefallene Vorschläge können manuell ersetzt werden. Die Aufnahme funktioniert auch ohne KI.
 
 Die optionale KI nutzt den serverseitigen `OPENAI_API_KEY` und schickt nur das aufbereitete Artikelfoto, keine Lagerdaten. `CAPTURE_AI_ENABLED=false` deaktiviert die Funktion global, `CAPTURE_AI_MODEL` legt das Modell fest. Die Aufnahmeansicht bietet zusätzlich einen Schalter pro Erfassung. Bestätigte Artikel und offene Entwürfe sind in den regulären Backups enthalten.
+
+## Artikelfoto mit KI aufbereiten
+
+Nach dem Anlegen des Artikels das gewünschte Foto auf der Artikelseite auswählen und **Mit KI aufbereiten** antippen. Die Bearbeitung läuft im Hintergrund und legt pro Original eine separate Version ab. Beide Fotos werden im Vergleich nebeneinander angezeigt und lassen sich einzeln groß öffnen. Für Aufdrucke und technische Merkmale ist das Original maßgeblich. Die normale Artikelgalerie und Bilderkennung verwenden weiterhin das Original.
+
+Die Bearbeitung erfolgt nur auf Nachfrage und setzt Schreibrechte voraus. Sie nutzt den vorhandenen serverseitigen `OPENAI_API_KEY`. Modell und Freigabe sind unabhängig von der Titelerkennung über `ITEM_PHOTO_AI_MODEL` und `ITEM_PHOTO_AI_ENABLED` konfigurierbar. Das Ergebnis wird regulär mitgesichert.

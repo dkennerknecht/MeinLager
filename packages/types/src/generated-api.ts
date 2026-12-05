@@ -1316,6 +1316,24 @@ export interface paths {
         patch: operations["reorder_item_images_api_v1_items__item_id__images_order_patch"];
         trace?: never;
     };
+    "/api/v1/items/{item_id}/images/{image_id}/ai-edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Image Edit */
+        get: operations["get_image_edit_api_v1_items__item_id__images__image_id__ai_edit_get"];
+        put?: never;
+        /** Start Image Edit */
+        post: operations["start_image_edit_api_v1_items__item_id__images__image_id__ai_edit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/items/{item_id}/movements": {
         parameters: {
             query?: never;
@@ -2475,6 +2493,20 @@ export interface components {
             occurred_at: string;
             /** Title */
             title: string;
+        };
+        /** ItemImageEditResponse */
+        ItemImageEditResponse: {
+            /** Available */
+            available: boolean;
+            /** Edited Url */
+            edited_url?: string | null;
+            /** Error */
+            error?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "not_started" | "queued" | "processing" | "ready" | "failed";
         };
         /** ItemImageOrderUpdate */
         ItemImageOrderUpdate: {
@@ -6215,6 +6247,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemImageResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_image_edit_api_v1_items__item_id__images__image_id__ai_edit_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+                image_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemImageEditResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_image_edit_api_v1_items__item_id__images__image_id__ai_edit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+                image_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemImageEditResponse"];
                 };
             };
             /** @description Validation Error */

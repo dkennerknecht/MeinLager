@@ -30,7 +30,7 @@ from app.models.inventory import (
     InventorySessionStatus,
 )
 from app.models.item import Item
-from app.models.media import ItemImage
+from app.models.media import ItemImage, ItemImageEdit
 from app.models.reservation import Reservation, ReservationStatus, ReservationTargetType
 from app.models.role import Role, UserRole
 from app.models.stock import StockMovement, StockMovementType
@@ -81,6 +81,7 @@ __all__ = [
     "Item",
     "ItemAttributeValue",
     "ItemImage",
+    "ItemImageEdit",
     "ItemStorageAssignment",
     "ItemType",
     "Reservation",

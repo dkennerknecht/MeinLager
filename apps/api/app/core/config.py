@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     openai_image_count_model: str = "gpt-4.1"
     capture_ai_enabled: bool = True
     capture_ai_model: str = "gpt-4.1-mini"
+    item_photo_ai_enabled: bool = True
+    item_photo_ai_model: str = "gpt-image-2.6-flare"
     ai_count_provider: str = "openai"
     count_ml_model_path: str = "apps/api/ml/models/count-regressor.user22.pkl"
     count_ml_reports_dir: str = "apps/api/ml/reports"
@@ -45,6 +47,10 @@ class Settings(BaseSettings):
     @property
     def capture_ai_available(self) -> bool:
         return self.capture_ai_enabled and bool(self.openai_api_key)
+
+    @property
+    def item_photo_ai_available(self) -> bool:
+        return self.item_photo_ai_enabled and bool(self.openai_api_key)
 
     @property
     def secure_cookies(self) -> bool:

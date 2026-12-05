@@ -1,8 +1,11 @@
 from __future__ import annotations
 
-from sqlalchemy import BigInteger, ForeignKey, Integer, String
+from datetime import datetime
+
+from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Index, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.core.database import Base
 from app.models.base import ModelBase, TimestampMixin
 
 
@@ -19,3 +22,19 @@ class ItemImage(ModelBase, TimestampMixin):
     created_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
 
     item = relationship("Item", back_populates="images")
+
+
+class ItemImageEdit(TimestampMixin, Base):
+    __tablename__ = "item_image_edits"
+    __table_args__ = (
+        CheckConstraint("status IN ('queued', 'processing', 'ready', 'failed')", name="ck_item_image_edit_status"),
+        Index("ix_item_image_edit_queue", "status", "created_at"),
+    )
+
+    image_id: Mapped[str] = mapped_column(ForeignKey("item_images.id", ondelete="CASCADE"), primary_key=True)
+    status: Mapped[str] = mapped_column(String(12))
+    relative_path: Mapped[str | None] = mapped_column(String(512))
+    model: Mapped[str] = mapped_column(String(100))
+    attempt_id: Mapped[str] = mapped_column(String(36))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    error_code: Mapped[str | None] = mapped_column(String(32))
