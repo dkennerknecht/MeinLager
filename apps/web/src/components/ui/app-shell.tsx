@@ -1,6 +1,6 @@
 "use client";
 
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useCallback, useEffect, useState } from "react";
 
 import { AppSidebar } from "@/components/ui/app-sidebar";
 import { useI18n } from "@/components/ui/i18n-provider";
@@ -8,9 +8,11 @@ import { Sheet } from "@/components/ui/sheet";
 import { TopNav } from "@/components/ui/top-nav";
 
 const SIDEBAR_COLLAPSED_STORAGE_KEY = "meinlager.sidebar-collapsed";
+const MOBILE_NAV_ID = "mobile-navigation";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const closeMobileNav = useCallback(() => setMobileNavOpen(false), []);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const { t } = useI18n();
 
@@ -37,6 +39,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
         <div className="min-w-0 space-y-5">
           <TopNav
+            mobileNavId={MOBILE_NAV_ID}
+            mobileNavOpen={mobileNavOpen}
             onOpenMenu={() => setMobileNavOpen(true)}
             onToggleSidebar={() => setSidebarCollapsed((current) => !current)}
             sidebarCollapsed={sidebarCollapsed}
@@ -46,8 +50,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </div>
-      <Sheet onClose={() => setMobileNavOpen(false)} open={mobileNavOpen} title={t("shell.navigation")}>
-        <AppSidebar className="border-0 bg-transparent p-0 shadow-none" onNavigate={() => setMobileNavOpen(false)} />
+      <Sheet id={MOBILE_NAV_ID} onClose={closeMobileNav} open={mobileNavOpen} title={t("shell.navigation")}>
+        <AppSidebar className="border-0 bg-transparent p-0 shadow-none" onNavigate={closeMobileNav} />
       </Sheet>
     </div>
   );

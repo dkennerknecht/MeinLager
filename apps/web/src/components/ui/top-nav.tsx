@@ -11,10 +11,14 @@ import { useUserProfile } from "@/features/settings/hooks";
 import { getApiUrl } from "@/lib/env";
 
 export function TopNav({
+  mobileNavId,
+  mobileNavOpen = false,
   onOpenMenu,
   onToggleSidebar,
   sidebarCollapsed = false
 }: {
+  mobileNavId?: string;
+  mobileNavOpen?: boolean;
   onOpenMenu?: () => void;
   onToggleSidebar?: () => void;
   sidebarCollapsed?: boolean;
@@ -67,6 +71,9 @@ export function TopNav({
       <header className="flex items-center justify-between rounded-2xl border border-border bg-surface px-4 py-3 shadow-panel lg:hidden">
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <button
+            aria-controls={mobileNavId}
+            aria-expanded={mobileNavOpen}
+            aria-haspopup="dialog"
             aria-label="Navigation öffnen"
             className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-surface-strong text-ink"
             onClick={onOpenMenu}

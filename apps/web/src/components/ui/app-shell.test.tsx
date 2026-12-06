@@ -34,6 +34,10 @@ vi.mock("@/features/settings/hooks", () => ({
 }));
 
 beforeEach(() => {
+  Object.defineProperties(HTMLDialogElement.prototype, {
+    showModal: { configurable: true, value(this: HTMLDialogElement) { this.open = true; } },
+    close: { configurable: true, value(this: HTMLDialogElement) { this.open = false; } }
+  });
   Object.defineProperty(window, "localStorage", {
     configurable: true,
     value: {
@@ -58,9 +62,22 @@ test("App shell renders navigation and opens mobile sheet", () => {
   expect(screen.getAllByText("Dashboard").length).toBeGreaterThan(0);
   expect(screen.getAllByText("Artikel").length).toBeGreaterThan(0);
 
-  fireEvent.click(screen.getByLabelText("Navigation öffnen"));
-  expect(screen.getByText("Navigation")).toBeInTheDocument();
+  const menuButton = screen.getByRole("button", { name: "Navigation öffnen" });
+  fireEvent.click(menuButton);
+  const sheet = screen.getByRole("dialog", { name: "Navigation" });
+  expect(menuButton).toHaveAttribute("aria-expanded", "true");
+  expect(menuButton).toHaveAttribute("aria-controls", sheet.id);
   expect(screen.getAllByText("Admin").length).toBeGreaterThan(0);
+
+  fireEvent.click(screen.getByText("Navigation"));
+  expect(sheet).toBeVisible();
+  fireEvent.click(sheet);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(menuButton).toHaveAttribute("aria-expanded", "false");
+
+  fireEvent.click(menuButton);
+  fireEvent(screen.getByRole("dialog"), new Event("cancel", { cancelable: true }));
+  expect(screen.queryByRole("dialog")).toBeNull();
 
   fireEvent.click(screen.getByRole("button", { name: /admin/i }));
   expect(screen.getAllByText("admin@meinlager.local").length).toBeGreaterThan(0);
