@@ -27,10 +27,17 @@ export function saveCaptureDraft(input: { id: string; target: CaptureTarget; fil
   return uploadFetch<CaptureDraft>("/api/v1/capture/drafts", data);
 }
 
-export function publishCaptureDraft(id: string, title: string) {
+export function saveCaptureDetail(input: { draftId: string; photoId: string; file: File }) {
+  const data = new FormData();
+  data.append("photo_id", input.photoId);
+  data.append("photo", input.file);
+  return uploadFetch<CaptureDraft>(`/api/v1/capture/drafts/${input.draftId}/details`, data);
+}
+
+export function publishCaptureDraft(id: string, title: string, description?: string) {
   return apiFetch<ApiSchema<"CapturePublishedResponse">>(`/api/v1/capture/drafts/${id}/publish`, {
     method: "POST",
-    body: JSON.stringify({ title }),
+    body: JSON.stringify({ title, description }),
   });
 }
 

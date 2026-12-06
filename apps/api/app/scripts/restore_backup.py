@@ -110,6 +110,8 @@ class PostgresRestore:
                     "UPDATE public.capture_drafts SET suggestion_status = 'queued', "
                     "suggestion_claim = NULL, suggestion_started_at = NULL WHERE suggestion_status = 'processing'"
                 )
+            if connection.execute("SELECT to_regclass('public.capture_detail_photos')").fetchone()[0]:
+                queries.append("SELECT relative_path FROM public.capture_detail_photos")
             if connection.execute("SELECT to_regclass('public.item_image_edits')").fetchone()[0]:
                 queries.append("SELECT relative_path FROM public.item_image_edits WHERE relative_path IS NOT NULL")
                 if connection.execute(

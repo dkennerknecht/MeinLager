@@ -27,9 +27,11 @@ function DraftCard({ draft, onPublished }: { draft: CaptureDraft; onPublished: (
   const queryClient = useQueryClient();
   const owner = useCaptureOwner();
   const [input, setInput] = useState<string>();
+  const [descriptionInput, setDescriptionInput] = useState<string>();
   const title = input ?? draft.suggested_title ?? "";
+  const description = descriptionInput ?? draft.suggested_description ?? "";
   const publish = useMutation({
-    mutationFn: () => publishCaptureDraft(draft.id, title.trim()),
+    mutationFn: () => publishCaptureDraft(draft.id, title.trim(), description.trim() || undefined),
     onSuccess: ({ item_id }) => {
       onPublished(item_id);
       void queryClient.invalidateQueries({ queryKey: ["items"] });
@@ -58,14 +60,31 @@ function DraftCard({ draft, onPublished }: { draft: CaptureDraft; onPublished: (
       <div className="min-w-0 space-y-2">
         <Link className="break-words text-sm font-semibold text-accent" href={captureHref(draft.target.kind, draft.target.id)}>{draft.target.label}</Link>
         <label className="block space-y-1">
-          <span className="text-sm">{suggestionLabels[draft.suggestion_status]}</span>
+          <span className="text-sm">{draft.suggestion_status === "suggested" && !draft.suggested_title
+            ? "Titel ergänzen"
+            : suggestionLabels[draft.suggestion_status]}</span>
           <Input aria-label="Artikeltitel" disabled={busy} maxLength={255} onChange={(event) => setInput(event.target.value)} placeholder="Titel eingeben" required value={title} />
+        </label>
+        {draft.detail_photo_urls?.length ? (
+          <div className="flex flex-wrap gap-2">
+            {draft.detail_photo_urls.map((url, index) => (
+              <a aria-label={`Detailfoto ${index + 1} groß öffnen`} className="relative block size-16 overflow-hidden rounded-lg border border-border" href={getApiUrl(url)} key={url} rel="noreferrer" target="_blank">
+                <Image alt={`Detailfoto ${index + 1}`} className="object-contain" fill sizes="64px" src={getApiUrl(url)} unoptimized />
+              </a>
+            ))}
+          </div>
+        ) : null}
+        <label className="block space-y-1">
+          <span className="text-sm">Artikelinformationen {draft.suggested_description ? "(KI-Vorschlag, bitte prüfen)" : "(optional)"}</span>
+          <textarea aria-label="Artikelinformationen" className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm"
+            disabled={busy} maxLength={2000} onChange={(event) => setDescriptionInput(event.target.value)} rows={3}
+            placeholder="Zum Beispiel Eingangs- und Ausgangsspannung" value={description} />
         </label>
         {error ? <p className="text-sm text-danger" role="alert">{error.message}</p> : null}
         <div className="flex flex-wrap gap-2">
           <Button className="min-h-11" disabled={busy || !title.trim()} type="submit">Artikel anlegen</Button>
           <button className="min-h-11 rounded-xl px-3 text-sm font-medium text-danger" disabled={busy} onClick={() => {
-            if (window.confirm("Entwurf und Foto wirklich löschen?")) discard.mutate();
+            if (window.confirm("Entwurf und alle Fotos wirklich löschen?")) discard.mutate();
           }} type="button">Verwerfen</button>
         </div>
       </div>

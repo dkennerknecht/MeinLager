@@ -58,7 +58,18 @@ def create_draft(
 def publish_draft(
     draft_id: UUID, payload: CapturePublishRequest, db: Session = Depends(get_db), user: User = Depends(editor),
 ):
-    return CapturePublishedResponse(item_id=CaptureService(db, user).publish(str(draft_id), payload.title))
+    return CapturePublishedResponse(item_id=CaptureService(db, user).publish(str(draft_id), payload.title, payload.description))
+
+
+@router.post("/drafts/{draft_id}/details", status_code=201, response_model=CaptureDraftResponse)
+def add_detail_photo(
+    draft_id: UUID, photo_id: UUID = Form(...), photo: UploadFile = File(...),
+    db: Session = Depends(get_db), user: User = Depends(editor),
+):
+    service = CaptureService(db, user)
+    service.get(str(draft_id))
+    image = normalize_capture_photo(photo.file.read(settings.max_upload_size_mb * 1024 * 1024 + 1))
+    return service.response(service.add_detail(str(draft_id), str(photo_id), image))
 
 
 @router.delete("/drafts/{draft_id}", response_model=CaptureDiscardedResponse)

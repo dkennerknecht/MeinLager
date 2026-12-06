@@ -3,11 +3,11 @@ from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import settings
 from app.core.errors import api_error
-from app.models.capture_draft import CaptureDraft
+from app.models.capture_draft import CaptureDetailPhoto, CaptureDraft
 from app.models.media import ItemImage
 from app.models.storage import StorageDrawer, StorageShelf
 from app.models.user import User
@@ -17,6 +17,10 @@ from app.services.item_service import ItemService
 
 
 _PAGE_SIZE = 30
+
+
+def _detail_limit() -> int:
+    return max(0, min(4, settings.max_item_images_per_item - 1))
 
 
 class CaptureService:
@@ -39,6 +43,7 @@ class CaptureService:
     def list_drafts(self, offset: int) -> tuple[list[CaptureDraftResponse], bool]:
         stmt = (
             select(CaptureDraft)
+            .options(selectinload(CaptureDraft.detail_photos))
             .where(CaptureDraft.owner_id == self.owner.id, CaptureDraft.published_at.is_(None))
             .order_by(CaptureDraft.created_at.desc(), CaptureDraft.id.desc())
             .offset(offset).limit(_PAGE_SIZE + 1)
@@ -90,7 +95,42 @@ class CaptureService:
             raise
         return draft
 
-    def publish(self, draft_id: str, title: str) -> str:
+    def add_detail(self, draft_id: str, photo_id: str, photo: bytes) -> CaptureDraft:
+        draft = self.get(draft_id, lock=True)
+        if draft.published_at is not None:
+            raise api_error(409, "CAPTURE_ALREADY_PUBLISHED", "Der Entwurf wurde bereits als Artikel angelegt.")
+        if any(detail.id == photo_id for detail in draft.detail_photos):
+            return draft
+        if self.db.get(CaptureDetailPhoto, photo_id) is not None:
+            raise api_error(409, "CAPTURE_ID_CONFLICT", "Diese Aufnahme-ID wurde bereits verwendet.")
+        if len(draft.detail_photos) >= _detail_limit():
+            raise api_error(409, "CAPTURE_DETAIL_LIMIT", "Die maximale Anzahl an Detailfotos ist erreicht.")
+        relative = f"capture/{draft.id}/{photo_id}.jpg"
+        detail = CaptureDetailPhoto(
+            id=photo_id, relative_path=relative, file_size=len(photo), position=len(draft.detail_photos) + 1,
+        )
+        draft.detail_photos.append(detail)
+        if draft.suggestion_status != "disabled":
+            draft.suggestion_status = "queued" if settings.capture_ai_available else "failed"
+            draft.suggestion_claim = None
+            draft.suggestion_started_at = None
+            draft.suggested_description = None
+        try:
+            self.db.flush()
+        except IntegrityError as error:
+            self.db.rollback()
+            raise api_error(409, "CAPTURE_ID_CONFLICT", "Diese Aufnahme-ID wurde bereits verwendet.") from error
+        path = settings.upload_root / relative
+        try:
+            write_capture_photo(path, photo)
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            _remove_photo(path)
+            raise
+        return draft
+
+    def publish(self, draft_id: str, title: str, description: str | None = None) -> str:
         draft = self.get(draft_id, lock=True)
         if draft.published_at is not None:
             if draft.published_item_id is None:
@@ -103,15 +143,28 @@ class CaptureService:
         source = settings.upload_root / draft.photo_path
         if not source.is_file():
             raise api_error(409, "CAPTURE_PHOTO_MISSING", "Das Foto des Entwurfs fehlt.")
-        item = ItemService(self.db).create_item({"name": title, "unit": "pcs", **assignment}, self.owner, commit=False)
-        relative = f"items/{item.id}/capture.jpg"
-        destination = settings.upload_root / relative
+        photos = [(source, draft.photo_size, 0)] + [
+            (settings.upload_root / detail.relative_path, detail.file_size, detail.position) for detail in draft.detail_photos
+        ]
+        if any(not path.is_file() for path, _, _ in photos):
+            raise api_error(409, "CAPTURE_PHOTO_MISSING", "Ein Foto des Entwurfs fehlt.")
+        item = ItemService(self.db).create_item(
+            {"name": title, "description": description or None, "unit": "pcs", **assignment}, self.owner, commit=False,
+        )
+        destinations = []
         try:
-            write_capture_photo(destination, source.read_bytes())
-            self.db.add(ItemImage(
-                item_id=item.id, file_name="capture.jpg", original_name="Aufnahme.jpg", mime_type="image/jpeg",
-                file_size=draft.photo_size, relative_path=relative, position=0, created_by_user_id=self.owner.id,
-            ))
+            for path, size, position in photos:
+                filename = f"detail-{position}.jpg" if position else "capture.jpg"
+                relative = f"items/{item.id}/{filename}"
+                destination = settings.upload_root / relative
+                destinations.append(destination)
+                write_capture_photo(destination, path.read_bytes())
+                self.db.add(ItemImage(
+                    item_id=item.id, file_name=filename, original_name=f"Detailfoto {position}.jpg" if position else "Aufnahme.jpg",
+                    mime_type="image/jpeg", file_size=size, relative_path=relative, position=position,
+                    created_by_user_id=self.owner.id,
+                ))
+            draft.detail_photos.clear()
             draft.photo_path = None
             draft.published_at = datetime.now(UTC)
             draft.published_item_id = item.id
@@ -122,9 +175,11 @@ class CaptureService:
             self.db.commit()
         except Exception:
             self.db.rollback()
-            _remove_photo(destination)
+            for destination in destinations:
+                _remove_photo(destination)
             raise
-        _remove_photo(source)
+        for path, _, _ in photos:
+            _remove_photo(path)
         return item.id
 
     def discard(self, draft_id: str) -> None:
@@ -132,10 +187,13 @@ class CaptureService:
         if draft.published_at is not None:
             raise api_error(409, "CAPTURE_ALREADY_PUBLISHED", "Der Entwurf wurde bereits als Artikel angelegt.")
         path = settings.upload_root / draft.photo_path if draft.photo_path else None
+        details = [settings.upload_root / detail.relative_path for detail in draft.detail_photos]
         self.db.delete(draft)
         self.db.commit()
         if path is not None:
             _remove_photo(path)
+        for detail in details:
+            _remove_photo(detail)
 
     @staticmethod
     def response(draft: CaptureDraft) -> CaptureDraftResponse:
@@ -145,6 +203,8 @@ class CaptureService:
             photo_url=f"/uploads/{draft.photo_path}" if draft.photo_path else None,
             suggestion_status=draft.suggestion_status, suggested_title=draft.suggested_title, created_at=draft.created_at,
             published_at=draft.published_at, published_item_id=draft.published_item_id,
+            detail_photo_urls=[f"/uploads/{detail.relative_path}" for detail in draft.detail_photos],
+            detail_photo_limit=_detail_limit(), suggested_description=draft.suggested_description,
         )
 
 

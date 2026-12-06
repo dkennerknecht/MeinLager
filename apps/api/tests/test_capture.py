@@ -7,6 +7,7 @@ from PIL import Image
 from sqlalchemy import func, select
 
 from app.core.config import settings
+from app.integrations.capture_vision import PhotoIdentification
 from app.main import app
 from app.models.capture_draft import CaptureDraft
 from app.models.item import Item
@@ -113,13 +114,14 @@ def test_durable_worker_outcomes(writer_client, capture_target, monkeypatch, sug
     monkeypatch.setattr(settings, "openai_api_key", "test")
     monkeypatch.setattr(capture_worker, "SessionLocal", TestingSessionLocal)
 
-    def provider(data):
+    def provider(data, details):
         assert data[:3] == b"\xff\xd8\xff"
+        assert details == []
         if suggestion is RuntimeError:
             raise RuntimeError("unavailable")
-        return suggestion
+        return PhotoIdentification(title=suggestion, description=None)
 
-    monkeypatch.setattr(capture_worker, "suggest_capture_title", provider)
+    monkeypatch.setattr(capture_worker, "suggest_capture_details", provider)
     draft = capture(writer_client, capture_target.id).json()
     skipped = capture(writer_client, capture_target.id, analyze=False).json()
     assert draft["suggestion_status"] == "queued" and skipped["suggestion_status"] == "disabled"
@@ -130,3 +132,60 @@ def test_durable_worker_outcomes(writer_client, capture_target, monkeypatch, sug
         assert stored.suggestion_status == status
         assert stored.suggested_title == (suggestion if status == "suggested" else None)
     assert writer_client.get(draft["photo_url"]).status_code == 200
+
+
+def test_detail_photo_requeues_suggestion_and_publishes_after_main_photo(writer_client, capture_target, monkeypatch):
+    monkeypatch.setattr(settings, "openai_api_key", "test")
+    monkeypatch.setattr(capture_worker, "SessionLocal", TestingSessionLocal)
+    seen = []
+
+    def provider(main, details):
+        seen.append((main, details))
+        return PhotoIdentification(title="Spannungsregler", description="IN: 4,5-28 V\nOUT: 3,3 V / 3 A" if details else None)
+
+    monkeypatch.setattr(capture_worker, "suggest_capture_details", provider)
+    draft = capture(writer_client, capture_target.id).json()
+    assert capture_worker.process_next_capture()
+    path = f"{ROOT}/drafts/{draft['id']}"
+    photo_id = str(uuid4())
+    request = {"data": {"photo_id": photo_id}, "files": {"photo": ("label.heic", photo("HEIF"), "image/heic")}}
+    response = writer_client.post(f"{path}/details", **request)
+    assert response.status_code == 201
+    data = response.json()
+    assert data["suggestion_status"] == "queued"
+    assert len(data["detail_photo_urls"]) == 1
+    assert writer_client.post(f"{path}/details", **request).json()["detail_photo_urls"] == data["detail_photo_urls"]
+    detail_url, = data["detail_photo_urls"]
+    assert writer_client.get(detail_url).status_code == 200
+    with TestClient(app) as other:
+        assert other.get(detail_url).status_code == 401
+        other.post("/api/v1/auth/login", json={"email": "admin@example.com", "password": "secret"})
+        assert other.get(detail_url).status_code == 404
+        assert other.post(f"{path}/details", **request).status_code == 404
+    assert capture_worker.process_next_capture()
+    assert seen[-1][1] == [writer_client.get(detail_url).content]
+    review, = writer_client.get(f"{ROOT}/drafts").json()["drafts"]
+    assert "3,3 V" in review["suggested_description"]
+    result = writer_client.post(f"{path}/publish", json={"title": "Spannungsregler", "description": "OUT: 3,3 V / 3 A"})
+    assert result.status_code == 200
+    assert writer_client.post(f"{path}/details", **request).status_code == 409
+    item = writer_client.get(f"/api/v1/items/{result.json()['item_id']}").json()
+    assert item["description"] == "OUT: 3,3 V / 3 A"
+    assert [image["position"] for image in item["images"]] == [0, 1]
+    assert [image["original_name"] for image in item["images"]] == ["Aufnahme.jpg", "Detailfoto 1.jpg"]
+    assert writer_client.get(detail_url).status_code == 404
+
+
+def test_detail_upload_respects_limit_and_opt_out(writer_client, capture_target, monkeypatch):
+    monkeypatch.setattr(settings, "openai_api_key", "test")
+    monkeypatch.setattr(settings, "max_item_images_per_item", 2)
+    draft = capture(writer_client, capture_target.id, analyze=False).json()
+    path = f"{ROOT}/drafts/{draft['id']}"
+    def upload():
+        return writer_client.post(f"{path}/details", data={"photo_id": str(uuid4())}, files={"photo": ("detail.jpg", photo(), "image/jpeg")})
+    added = upload().json()
+    assert added["suggestion_status"] == "disabled"
+    assert upload().status_code == 409
+    assert writer_client.delete(path).status_code == 200
+    assert writer_client.get(added["detail_photo_urls"][0]).status_code == 404
+    assert not list((settings.upload_root / "capture").glob("*/*.jpg"))

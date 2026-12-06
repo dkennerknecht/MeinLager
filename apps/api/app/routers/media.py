@@ -9,7 +9,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.dependencies import get_current_user, require_role
 from app.core.roles import has_required_role
-from app.models.capture_draft import CaptureDraft
+from app.models.capture_draft import CaptureDetailPhoto, CaptureDraft
 from app.models.import_export import ExportRun, ExportRunStatus
 from app.models.media import ItemImage, ItemImageEdit
 from app.models.user import User
@@ -89,7 +89,11 @@ def get_image(relative_path: str, db: Session = Depends(get_db), user: User = De
         if not has_required_role((role.name for role in user.roles), "EDITOR"):
             raise _not_found()
         draft = db.get(CaptureDraft, owner_id)
-        if draft is None or draft.owner_id != user.id or draft.photo_path != relative_path:
+        if draft is None or draft.owner_id != user.id or draft.published_at is not None:
+            raise _not_found()
+        if draft.photo_path != relative_path and db.scalar(select(CaptureDetailPhoto.id).where(
+            CaptureDetailPhoto.draft_id == draft.id, CaptureDetailPhoto.relative_path == relative_path,
+        )) is None:
             raise _not_found()
     elif namespace == "item-edits":
         if not has_required_role((role.name for role in user.roles), "VIEWER"):

@@ -2,14 +2,14 @@
 
 1. Im Heimnetz den QR-Code am Regal oder an der Schublade mit der iPhone-Kamera scannen und den Link antippen.
 2. In MeinLager bei Bedarf anmelden und **Artikel hier erfassen** wählen.
-3. **Foto aufnehmen** antippen, Aufnahme bestätigen und die Meldung **Entwurf gespeichert** abwarten. Für weitere Artikel **Nächsten Artikel fotografieren** antippen. Der Lagerplatz bleibt ausgewählt.
-4. Unter **Meine Entwürfe** (auch im Artikel-Menü erreichbar) KI-Titel prüfen oder Titel ergänzen. **Artikel anlegen** übernimmt Titel, Foto und Lagerplatz. Die Erfassung bucht keine Bestandsmenge.
+3. **Artikelfoto aufnehmen** antippen. Nach dem Speichern kannst du mit **Detailfoto hinzufügen** bis zu vier weitere Fotos desselben Artikels ergänzen, etwa ein Typenschild oder Lageretikett. **Nächsten Artikel fotografieren** startet einen eigenen Entwurf am selben Lagerplatz.
+4. Unter **Meine Entwürfe** (auch im Artikel-Menü erreichbar) Titel und Artikelinformationen prüfen und bei Bedarf ändern. **Artikel anlegen** übernimmt die bestätigten Angaben, das erste Foto als Hauptbild und alle Detailfotos für die Galerie. Der Bestand bleibt unverändert.
 
 Fotos aus der Mediathek sind ebenfalls möglich. JPEG, PNG, WebP, AVIF und HEIC/HEIF werden serverseitig ausgerichtet, auf maximal 2200 Pixel Kantenlänge verkleinert und ohne EXIF als JPEG gespeichert. Das normale Upload-Limit gilt auch hier. Mehrere verschiedene Artikel in einer Aufnahme machen einen Titelvorschlag weniger zuverlässig.
 
 Entwürfe sind nur im eigenen Konto mit Schreibrechten sichtbar. Das Foto wird vor der KI-Anfrage gespeichert. Die API arbeitet die Datenbank-Warteschlange nach einem Neustart weiter ab. Unklare oder ausgefallene Vorschläge können manuell ersetzt werden. Die Aufnahme funktioniert auch ohne KI.
 
-Die optionale KI nutzt den serverseitigen `OPENAI_API_KEY` und schickt nur das aufbereitete Artikelfoto, keine Lagerdaten. `CAPTURE_AI_ENABLED=false` deaktiviert die Funktion global, `CAPTURE_AI_MODEL` legt das Modell fest. Die Aufnahmeansicht bietet zusätzlich einen Schalter pro Erfassung. Bestätigte Artikel und offene Entwürfe sind in den regulären Backups enthalten.
+Die optionale KI nutzt den serverseitigen `OPENAI_API_KEY`. Sie bekommt das Artikelfoto und seine optionalen Detailfotos, aber keine separaten Lagerdaten. Gelesene Angaben sind Vorschläge für die Beschreibung; technische Felder werden nicht automatisch befüllt. `CAPTURE_AI_ENABLED=false` deaktiviert die Funktion global, `CAPTURE_AI_MODEL` legt das Modell fest. Der Schalter in der Aufnahmeansicht gilt für den nächsten Artikel samt Detailfotos. Bestätigte Artikel und offene Entwürfe sind in den regulären Backups enthalten.
 
 ## Artikelfoto mit KI aufbereiten
 
