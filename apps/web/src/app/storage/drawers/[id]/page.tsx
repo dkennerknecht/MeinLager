@@ -13,6 +13,7 @@ import { NotFoundPanel } from "@/components/ui/not-found-panel";
 import { CaptureStartLink } from "@/features/capture/capture-access";
 import { updateItem } from "@/features/items/api";
 import { adjustDrawerBinCount } from "@/features/storage/api";
+import { FreeBinActions } from "@/features/storage/free-bin-actions";
 import { useDrawer } from "@/features/storage/hooks";
 import { getApiUrl } from "@/lib/env";
 import { isNotFoundError } from "@/lib/api";
@@ -129,6 +130,7 @@ export default function DrawerPage() {
       />
       <SectionCard description="Alle dieser Schublade zugeordneten Artikel in einer kompakten Inhaltsansicht." icon={PackageOpen} title="Schubladeninhalt">
         <div className="space-y-3">
+          <FreeBinActions bins={drawer?.bins} id={params.id} items={drawer?.items} kind="drawer" />
           <div className="space-y-3 rounded-xl border border-border bg-surface-strong p-4">
             <div className="flex flex-wrap items-end gap-2">
               <label className="min-w-[120px] flex-1 space-y-1.5">

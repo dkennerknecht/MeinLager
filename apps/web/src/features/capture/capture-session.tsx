@@ -16,7 +16,7 @@ import { CaptureEntryForm } from "./capture-entry-form";
 const imageTypes = "image/*,.heic,.heif";
 const cameraLabel = "Artikelfoto aufnehmen";
 
-export function CaptureSession({ kind, id }: { kind: CaptureTarget["kind"]; id: string }) {
+export function CaptureSession({ kind, id, initialBinId }: { kind: CaptureTarget["kind"]; id: string; initialBinId?: string }) {
   const queryClient = useQueryClient();
   const owner = useCaptureOwner();
   const target = useQuery({ queryKey: ["capture", owner, "target", kind, id], queryFn: () => fetchCaptureTarget(kind, id) });
@@ -53,6 +53,9 @@ export function CaptureSession({ kind, id }: { kind: CaptureTarget["kind"]; id: 
   const busy = save.isPending || detail.isPending;
   const details = active?.detail_photo_urls?.length ?? 0;
   const detailLimit = active?.detail_photo_limit ?? 0;
+  const isFirstArticle = activeDraft ? saved === 1 : saved === 0;
+  const requestedBinId = isFirstArticle ? initialBinId : undefined;
+  const initialBin = target.data?.bins?.find((bin) => bin.id === requestedBinId);
 
   function capture(input: HTMLInputElement) {
     const file = input.files?.[0];
@@ -84,6 +87,10 @@ export function CaptureSession({ kind, id }: { kind: CaptureTarget["kind"]; id: 
       {target.data ? (
         <SectionCard icon={Camera} title="Artikel fotografieren">
           <div className="space-y-4">
+            {!activeDraft && initialBin ? <p className="text-sm font-semibold">Zielfach: {initialBin.label}</p> : null}
+            {requestedBinId && !initialBin ? (
+              <p className="text-sm text-warning">Das gewählte Fach ist nicht verfügbar. Wähle nach dem Foto ein anderes Fach.</p>
+            ) : null}
             {lastItem ? <p className="text-sm text-success" role="status">Artikel gespeichert. <Link className="underline" href={`/items/${lastItem}`}>Artikel öffnen</Link></p> : null}
             {!active ? <>
             <label className="ui-button relative flex min-h-20 cursor-pointer items-center justify-center gap-3 rounded-xl px-5 py-5 text-lg font-semibold focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent has-[:disabled]:cursor-wait has-[:disabled]:opacity-60">
@@ -132,7 +139,7 @@ export function CaptureSession({ kind, id }: { kind: CaptureTarget["kind"]; id: 
                 <Button onClick={() => detail.variables && detail.mutate(detail.variables)} type="button">Detailfoto erneut speichern</Button>
               </div>
             ) : null}
-            {activeDraft ? <CaptureEntryForm bins={target.data.bins ?? []} disabled={busy} draft={activeDraft} key={activeDraft.id}
+            {activeDraft ? <CaptureEntryForm bins={target.data.bins ?? []} disabled={busy} draft={activeDraft} initialBinId={initialBin?.id} key={activeDraft.id}
               onDeferred={() => { setActive(undefined); detail.reset(); }}
               onPublished={(itemId) => { setLastItem(itemId); setActive(undefined); detail.reset(); }} /> : null}
           </div>

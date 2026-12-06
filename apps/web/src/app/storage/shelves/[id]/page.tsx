@@ -15,6 +15,7 @@ import { CaptureStartLink } from "@/features/capture/capture-access";
 import { updateItem } from "@/features/items/api";
 import { useItems } from "@/features/items/hooks";
 import { adjustDrawerBinCount } from "@/features/storage/api";
+import { FreeBinActions } from "@/features/storage/free-bin-actions";
 import { useShelf, useStorageOverview } from "@/features/storage/hooks";
 import { getApiUrl } from "@/lib/env";
 import { isNotFoundError } from "@/lib/api";
@@ -35,6 +36,7 @@ export default function ShelfPage() {
         code?: string;
         label?: string | null;
         layout_blocks?: Array<{ rows: number; columns: number; position: number }>;
+        bins?: Array<{ id: string; code?: string | null }>;
         drawers?: Array<{
           id: string;
           code?: string | null;
@@ -398,6 +400,9 @@ export default function ShelfPage() {
           title={selectedDrawer ? `Inhalt · Schublade ${selectedDrawer.code}` : "Inhalt"}
         >
           <div className="space-y-3">
+            {selectedDrawer
+              ? <FreeBinActions bins={selectedDrawer.bins} id={selectedDrawer.id} items={visibleItems} kind="drawer" />
+              : <FreeBinActions bins={shelf?.bins} id={params.id} items={visibleItems} kind="shelf" />}
             {selectedDrawer ? (
               <div className="space-y-3 rounded-xl border border-border bg-surface-strong p-4">
                 <div className="grid gap-2 xl:grid-cols-[minmax(0,1fr)_auto]">

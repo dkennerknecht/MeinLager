@@ -115,4 +115,28 @@ describe("iPhone quick capture", () => {
     }));
     expect(screen.getByRole("link", { name: "Artikel öffnen" })).toHaveAttribute("href", "/items/created-item");
   });
+
+  it("uses the preselected bin for the first article only", async () => {
+    api.publishCaptureDraft.mockResolvedValue({ item_id: "created-item" });
+    api.saveCaptureDraft.mockResolvedValueOnce(draft).mockResolvedValueOnce({ ...draft, id: "photo-02" });
+    renderCapture(<CaptureSession id={target.id} initialBinId="bin-1" kind={target.kind} />);
+
+    expect(await screen.findByText("Zielfach: Fach 1")).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Artikelfoto aufnehmen"), { target: { files: [cameraPhoto] } });
+    fireEvent.change(await screen.findByLabelText("Artikeltitel"), { target: { value: "Schalter" } });
+    expect(screen.getByLabelText("Fach")).toHaveValue("bin-1");
+    fireEvent.click(screen.getByRole("button", { name: "Artikel speichern" }));
+    fireEvent.change(await screen.findByLabelText("Nächsten Artikel fotografieren"), { target: { files: [cameraPhoto] } });
+
+    expect(api.publishCaptureDraft).toHaveBeenCalledWith(draft.id, expect.objectContaining({ bin_id: "bin-1" }));
+    expect(await screen.findByLabelText("Fach")).toHaveValue("");
+  });
+
+  it("does not select a bin that is missing from the capture target", async () => {
+    renderCapture(<CaptureSession id={target.id} initialBinId="other-bin" kind={target.kind} />);
+
+    expect(await screen.findByText(/Das gewählte Fach ist nicht verfügbar/)).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Artikelfoto aufnehmen"), { target: { files: [cameraPhoto] } });
+    expect(await screen.findByLabelText("Fach")).toHaveValue("");
+  });
 });

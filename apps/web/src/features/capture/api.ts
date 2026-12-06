@@ -6,8 +6,9 @@ export type CaptureDraft = ApiSchema<"CaptureDraftResponse">;
 export type CaptureEntry = ApiSchema<"CaptureEntry">;
 export const capturePageSize = 30;
 
-export function captureHref(kind: CaptureTarget["kind"], id: string) {
-  return `/capture/${kind}/${encodeURIComponent(id)}`;
+export function captureHref(kind: CaptureTarget["kind"], id: string, binId?: string) {
+  const path = `/capture/${kind}/${encodeURIComponent(id)}`;
+  return binId ? `${path}?bin=${encodeURIComponent(binId)}` : path;
 }
 
 export function fetchCaptureTarget(kind: CaptureTarget["kind"], id: string) {

@@ -11,9 +11,10 @@ import { useCaptureOwner } from "./capture-access";
 
 type Fields = { title: string; article_number: string; manufacturer: string; description: string; bin_id: string; quantity: string };
 
-export function CaptureEntryForm({ draft, bins, disabled = false, onPublished, onDeferred }: {
+export function CaptureEntryForm({ draft, bins, initialBinId, disabled = false, onPublished, onDeferred }: {
   draft: CaptureDraft;
   bins: NonNullable<CaptureTarget["bins"]>;
+  initialBinId?: string;
   disabled?: boolean;
   onPublished: (itemId: string) => void;
   onDeferred?: () => void;
@@ -28,7 +29,7 @@ export function CaptureEntryForm({ draft, bins, disabled = false, onPublished, o
   const description = values.description ?? draft.entry?.description ?? draft.suggested_description ?? "";
   const articleNumber = values.article_number ?? draft.entry?.article_number ?? "";
   const manufacturer = values.manufacturer ?? draft.entry?.manufacturer ?? "";
-  const binId = values.bin_id ?? draft.entry?.bin_id ?? "";
+  const binId = values.bin_id ?? (draft.entry ? draft.entry.bin_id : initialBinId) ?? "";
   const quantity = values.quantity ?? (draft.entry?.quantity == null ? "" : String(draft.entry.quantity));
   const validQuantity = quantity === "" || (/^\d+$/.test(quantity) && Number(quantity) <= 99999999999);
   const entry: CaptureEntry = {

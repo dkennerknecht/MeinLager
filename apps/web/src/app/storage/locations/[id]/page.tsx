@@ -14,6 +14,7 @@ import { SectionCard } from "@/components/ui/section-card";
 import { updateItem } from "@/features/items/api";
 import { useItems } from "@/features/items/hooks";
 import { adjustDrawerBinCount } from "@/features/storage/api";
+import { FreeBinActions } from "@/features/storage/free-bin-actions";
 import { compareStorageCodes, getShelfGroupCode } from "@/features/storage/grouping";
 import { useStorageLocation } from "@/features/storage/hooks";
 import { getApiUrl } from "@/lib/env";
@@ -487,6 +488,7 @@ export default function StorageLocationPage() {
           title={selectedDrawer ? `Inhalt · ${selectedDrawer.shelf_code}-${selectedDrawer.code}` : "Inhalt"}
         >
           <div className="space-y-3">
+            {selectedDrawer ? <FreeBinActions bins={selectedDrawer.bins} id={selectedDrawer.id} items={visibleItems} kind="drawer" /> : null}
             {selectedDrawer ? (
               <div className="space-y-3 rounded-xl border border-border bg-surface-strong p-4">
                 <div className="grid gap-2 xl:grid-cols-[minmax(0,1fr)_auto]">
