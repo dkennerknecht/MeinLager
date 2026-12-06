@@ -16,20 +16,25 @@ function renderCount(result: AiCountRun) {
   return apply;
 }
 
-test("only the manually verified matching count can be applied", async () => {
+test("the displayed count can be applied with one click and no typing", async () => {
   const apply = renderCount({ id: "run", status: "COMPLETED", result_count: 4, can_apply: true });
-  const input = await screen.findByRole("textbox", { name: "Selbst gezählte Anzahl" });
-  const save = screen.getByRole("button", { name: "Geprüfte Anzahl übernehmen" });
-  expect(save).toBeDisabled();
-  fireEvent.change(input, { target: { value: "33" } });
-  expect(save).toBeDisabled();
-  fireEvent.change(input, { target: { value: "4" } });
+  const save = await screen.findByRole("button", { name: "KI-Vorschlag übernehmen (4)" });
+  expect(save).toBeEnabled();
+  expect(apply).not.toHaveBeenCalled();
   fireEvent.click(save);
   await waitFor(() => expect(apply).toHaveBeenCalledWith("run", 4));
+  expect(await screen.findByText("KI-Vorschlag übernommen.")).toBeInTheDocument();
 });
 
 test("uncertain results never show a booking action", async () => {
   renderCount({ id: "run", status: "COMPLETED", result_count: null, can_apply: false });
   expect(await screen.findByText(/Keine eindeutige Anzahl erkannt/)).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Geprüfte Anzahl übernehmen" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /KI-Vorschlag übernehmen/ })).toBeNull();
+});
+
+test("a legacy or experimental count still cannot be applied", async () => {
+  const apply = renderCount({ id: "old-run", status: "COMPLETED", result_count: 33, can_apply: false });
+  expect(await screen.findByText("Vorschlag: 33")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /KI-Vorschlag übernehmen/ })).toBeNull();
+  expect(apply).not.toHaveBeenCalled();
 });

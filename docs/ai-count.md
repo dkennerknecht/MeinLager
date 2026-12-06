@@ -6,7 +6,7 @@ ohne EXIF an den Provider uebermittelt. OpenCV und Count-ML bleiben fuer
 lokale Experimente verfuegbar. Ihre Ergebnisse und aeltere Vorschlaege
 koennen keinen Bestand buchen.
 
-- keine automatische Buchung: Die am Foto gepruefte Zahl muss explizit eingegeben werden und dem Vorschlag entsprechen.
+- keine automatische Buchung: Ein Klick auf **KI-Vorschlag uebernehmen** bestaetigt die angezeigte Zahl. Die API vergleicht sie weiterhin mit dem gespeicherten Vorschlag.
 - bei uneindeutiger Anzahl oder widerspruechlichem Gegencheck kommt kein Vorschlag zur Buchung
 - nutzbar auf Item-Detail und Inventory Row
 - Bildtypen: JPEG, PNG, WEBP
