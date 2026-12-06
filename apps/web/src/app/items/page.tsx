@@ -197,7 +197,7 @@ export default function ItemsPage() {
               setSearch(event.target.value);
               goToOffset(0);
             }}
-            placeholder="Artikel oder Hersteller suchen"
+            placeholder="Artikel, Artikelnummer oder Hersteller suchen"
             value={search}
           />
         </label>

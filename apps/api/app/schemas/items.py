@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.schemas.reservations import ReservationResponse
 from app.schemas.storage import StorageAssignmentResponse
@@ -13,6 +13,7 @@ ItemQuickFilter = Literal["low-stock", "missing-attributes", "reserved", "incomi
 
 class ItemCreate(BaseModel):
     name: str
+    article_number: str | None = Field(default=None, max_length=120)
     manufacturer: str | None = None
     description: str | None = None
     category_id: str | None = None
@@ -28,6 +29,7 @@ class ItemCreate(BaseModel):
 
 class ItemUpdate(BaseModel):
     name: str | None = None
+    article_number: str | None = Field(default=None, max_length=120)
     manufacturer: str | None = None
     description: str | None = None
     category_id: str | None = None
@@ -101,6 +103,7 @@ class ItemAiCountApplyResponse(BaseModel):
 class ItemListItem(BaseModel):
     id: str
     name: str
+    article_number: str | None = None
     manufacturer: str | None = None
     description: str | None = None
     title_image_url: str | None = None

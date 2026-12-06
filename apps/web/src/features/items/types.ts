@@ -76,6 +76,7 @@ export type ItemDetail = {
   name: string;
   status: string;
   manufacturer?: string | null;
+  article_number?: string | null;
   description?: string | null;
   title_image_url?: string | null;
   unit: string;

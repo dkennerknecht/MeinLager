@@ -11,7 +11,8 @@ from app.integrations.capture_vision import PhotoIdentification
 from app.main import app
 from app.models.capture_draft import CaptureDraft
 from app.models.item import Item
-from app.models.storage import ItemStorageAssignment, StorageDrawer, StorageLocation, StorageShelf
+from app.models.stock import StockMovement
+from app.models.storage import ItemStorageAssignment, StorageBin, StorageDrawer, StorageLocation, StorageShelf
 from app.services import capture_worker
 from conftest import TestingSessionLocal
 
@@ -189,3 +190,43 @@ def test_detail_upload_respects_limit_and_opt_out(writer_client, capture_target,
     assert writer_client.delete(path).status_code == 200
     assert writer_client.get(added["detail_photo_urls"][0]).status_code == 404
     assert not list((settings.upload_root / "capture").glob("*/*.jpg"))
+
+
+def test_capture_fields_bin_and_initial_stock_are_saved_once(writer_client, capture_target, db_session):
+    correct = StorageBin(drawer_id=capture_target.id, code="1")
+    other = StorageBin(shelf_id=capture_target.shelf_id, code="2")
+    db_session.add_all([correct, other])
+    db_session.commit()
+    target = writer_client.get(f"{ROOT}/targets/drawer/{capture_target.id}").json()
+    assert target["bins"] == [{"id": correct.id, "label": "1"}]
+    draft = capture(writer_client, capture_target.id).json()
+    path = f"{ROOT}/drafts/{draft['id']}"
+    entry = {"title": "Kippschalter", "article_number": "SW-04", "manufacturer": "Beispiel", "bin_id": correct.id, "quantity": 4}
+    assert writer_client.put(f"{path}/entry", json=entry).status_code == 200
+    assert writer_client.get(path).json()["entry"]["quantity"] == 4
+    assert db_session.scalar(select(func.count(Item.id))) == 0
+    assert writer_client.post(f"{path}/publish", json={**entry, "bin_id": other.id}).status_code == 422
+    assert writer_client.post(f"{path}/publish", json={**entry, "quantity": 1.5}).status_code == 422
+    result = writer_client.post(f"{path}/publish", json=entry)
+    assert result.status_code == 200
+    assert writer_client.post(f"{path}/publish", json={**entry, "quantity": 9}).json() == result.json()
+    item_id = result.json()["item_id"]
+    item = writer_client.get(f"/api/v1/items/{item_id}").json()
+    assert (item["article_number"], item["manufacturer"], item["current_stock"], item["storage"]["bin"]["id"]) == ("SW-04", "Beispiel", 4, correct.id)
+    assert db_session.scalar(select(func.count(StockMovement.id)).where(StockMovement.item_id == item_id)) == 1
+    assert writer_client.get("/api/v1/items/page?q=SW-04").json()["total"] == 1
+
+
+def test_count_photo_only_returns_a_suggestion(writer_client, capture_target, monkeypatch):
+    from app.routers.capture import OpenAIImageCounter
+
+    monkeypatch.setattr(settings, "openai_api_key", "test")
+    monkeypatch.setattr(OpenAIImageCounter, "count_image", lambda self, data, mime, *, item_name: {
+        "result_count": 4 if item_name == "Schalter" else None,
+    })
+    draft = capture(writer_client, capture_target.id, analyze=False).json()
+    path = f"{ROOT}/drafts/{draft['id']}"
+    response = writer_client.post(path + "/count", data={"item_name": "Schalter"}, files={"photo": ("count.jpg", photo(), "image/jpeg")})
+    assert response.json() == {"quantity": 4}
+    assert writer_client.get(path).json()["entry"] is None
+    assert writer_client.get(path).json()["detail_photo_urls"] == []

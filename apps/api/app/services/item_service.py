@@ -103,6 +103,7 @@ class ItemService:
         initial_stock = payload.pop("initial_stock", None)
         item = Item(
             name=payload["name"],
+            article_number=payload.get("article_number"),
             manufacturer=payload.get("manufacturer"),
             description=payload.get("description"),
             category_id=payload.get("category_id"),
@@ -214,7 +215,7 @@ class ItemService:
             "bin_id": payload.get("bin_id", assignment.bin_id if assignment else None),
         }
         self._validate_references(merged_payload)
-        for key in ["name", "manufacturer", "description", "category_id", "item_type_id", "unit", "minimum_stock"]:
+        for key in ["name", "article_number", "manufacturer", "description", "category_id", "item_type_id", "unit", "minimum_stock"]:
             if key not in payload:
                 continue
             if key in {"name", "unit"} and payload[key] is None:
@@ -360,6 +361,7 @@ class ItemService:
         bin_entry = self.db.get(StorageBin, assignment.bin_id) if assignment and assignment.bin_id else None
         return {
             "name": item.name,
+            "article_number": item.article_number,
             "manufacturer": item.manufacturer,
             "description": item.description,
             "category_id": category.name if category else None,
@@ -375,6 +377,7 @@ class ItemService:
     def _build_history_changes(self, before_state: dict[str, str | None], after_state: dict[str, str | None]) -> list[dict]:
         labels = {
             "name": "Name",
+            "article_number": "Artikelnummer",
             "manufacturer": "Hersteller",
             "description": "Beschreibung",
             "category_id": "Kategorie",

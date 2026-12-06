@@ -3,7 +3,8 @@
 1. Im Heimnetz den QR-Code am Regal oder an der Schublade mit der iPhone-Kamera scannen und den Link antippen.
 2. In MeinLager bei Bedarf anmelden und **Artikel hier erfassen** wählen.
 3. **Artikelfoto aufnehmen** antippen. Nach dem Speichern kannst du mit **Detailfoto hinzufügen** bis zu vier weitere Fotos desselben Artikels ergänzen, etwa ein Typenschild oder Lageretikett. **Nächsten Artikel fotografieren** startet einen eigenen Entwurf am selben Lagerplatz.
-4. Unter **Meine Entwürfe** (auch im Artikel-Menü erreichbar) Titel und Artikelinformationen prüfen und bei Bedarf ändern. **Artikel anlegen** übernimmt die bestätigten Angaben, das erste Foto als Hauptbild und alle Detailfotos für die Galerie. Der Bestand bleibt unverändert.
+4. Direkt in der Schnellerfassung Fach, Titel, Artikelnummer, Hersteller und Stückzahl eintragen. Mit **Foto für Stückzahl** kannst du ein separates Foto der ausgelegten Artikel auswerten lassen. **Vorschlag übernehmen** füllt nur das editierbare Mengenfeld. Das Zählfoto landet nicht in der Galerie.
+5. **Artikel speichern** legt den Artikel inklusive Fach und Fotos an und bucht die eingetragene positive Stückzahl einmalig als Anfangsbestand. Danach bleibt der Lagerplatz ausgewählt und **Nächsten Artikel fotografieren** ist verfügbar. Alternativ speichert **Als Entwurf später fertigstellen** Foto und Eingaben ohne Buchung. Unter **Meine Entwürfe** kannst du sie später weiterbearbeiten.
 
 Fotos aus der Mediathek sind ebenfalls möglich. JPEG, PNG, WebP, AVIF und HEIC/HEIF werden serverseitig ausgerichtet, auf maximal 2200 Pixel Kantenlänge verkleinert und ohne EXIF als JPEG gespeichert. Das normale Upload-Limit gilt auch hier. Mehrere verschiedene Artikel in einer Aufnahme machen einen Titelvorschlag weniger zuverlässig.
 

@@ -740,11 +740,29 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Get Draft */
+        get: operations["get_draft_api_v1_capture_drafts__draft_id__get"];
         put?: never;
         post?: never;
         /** Discard Draft */
         delete: operations["discard_draft_api_v1_capture_drafts__draft_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/capture/drafts/{draft_id}/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Count Draft Photo */
+        post: operations["count_draft_photo_api_v1_capture_drafts__draft_id__count_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -761,6 +779,23 @@ export interface paths {
         put?: never;
         /** Add Detail Photo */
         post: operations["add_detail_photo_api_v1_capture_drafts__draft_id__details_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/capture/drafts/{draft_id}/entry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Entry */
+        put: operations["save_entry_api_v1_capture_drafts__draft_id__entry_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1953,6 +1988,16 @@ export interface components {
              */
             photo_id: string;
         };
+        /** Body_count_draft_photo_api_v1_capture_drafts__draft_id__count_post */
+        Body_count_draft_photo_api_v1_capture_drafts__draft_id__count_post: {
+            /** Item Name */
+            item_name?: string | null;
+            /**
+             * Photo
+             * Format: binary
+             */
+            photo: string;
+        };
         /** Body_count_from_image_api_v1_ai_count_from_image_post */
         Body_count_from_image_api_v1_ai_count_from_image_post: {
             /**
@@ -2063,6 +2108,18 @@ export interface components {
             /** Web Origin */
             web_origin: string;
         };
+        /** CaptureBinResponse */
+        CaptureBinResponse: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+        };
+        /** CaptureCountResponse */
+        CaptureCountResponse: {
+            /** Quantity */
+            quantity?: number | null;
+        };
         /** CaptureDiscardedResponse */
         CaptureDiscardedResponse: {
             /** Deleted */
@@ -2091,6 +2148,7 @@ export interface components {
             detail_photo_limit: number;
             /** Detail Photo Urls */
             detail_photo_urls?: string[];
+            entry?: components["schemas"]["CaptureEntry"] | null;
             /** Id */
             id: string;
             /** Photo Url */
@@ -2110,10 +2168,33 @@ export interface components {
             suggestion_status: "disabled" | "queued" | "processing" | "suggested" | "unknown" | "failed";
             target: components["schemas"]["CaptureTargetResponse"];
         };
-        /** CapturePublishRequest */
-        CapturePublishRequest: {
+        /** CaptureEntry */
+        CaptureEntry: {
+            /** Article Number */
+            article_number?: string | null;
+            /** Bin Id */
+            bin_id?: string | null;
             /** Description */
             description?: string | null;
+            /** Manufacturer */
+            manufacturer?: string | null;
+            /** Quantity */
+            quantity?: number | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** CapturePublishRequest */
+        CapturePublishRequest: {
+            /** Article Number */
+            article_number?: string | null;
+            /** Bin Id */
+            bin_id?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Manufacturer */
+            manufacturer?: string | null;
+            /** Quantity */
+            quantity?: number | null;
             /** Title */
             title: string;
         };
@@ -2124,6 +2205,8 @@ export interface components {
         };
         /** CaptureTargetResponse */
         CaptureTargetResponse: {
+            /** Bins */
+            bins?: components["schemas"]["CaptureBinResponse"][];
             /** Id */
             id: string;
             /**
@@ -2432,6 +2515,8 @@ export interface components {
         };
         /** ItemCreate */
         ItemCreate: {
+            /** Article Number */
+            article_number?: string | null;
             /** Bin Id */
             bin_id?: string | null;
             /** Category Id */
@@ -2475,6 +2560,8 @@ export interface components {
         };
         /** ItemDetailResponse */
         ItemDetailResponse: {
+            /** Article Number */
+            article_number?: string | null;
             /**
              * Attribute Values
              * @default []
@@ -2616,6 +2703,8 @@ export interface components {
         };
         /** ItemListItem */
         ItemListItem: {
+            /** Article Number */
+            article_number?: string | null;
             /** Available Stock */
             available_stock: number;
             /** Category Id */
@@ -2694,6 +2783,8 @@ export interface components {
         };
         /** ItemUpdate */
         ItemUpdate: {
+            /** Article Number */
+            article_number?: string | null;
             /** Bin Id */
             bin_id?: string | null;
             /** Category Id */
@@ -5118,6 +5209,37 @@ export interface operations {
             };
         };
     };
+    get_draft_api_v1_capture_drafts__draft_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureDraftResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     discard_draft_api_v1_capture_drafts__draft_id__delete: {
         parameters: {
             query?: never;
@@ -5149,6 +5271,41 @@ export interface operations {
             };
         };
     };
+    count_draft_photo_api_v1_capture_drafts__draft_id__count_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_count_draft_photo_api_v1_capture_drafts__draft_id__count_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureCountResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     add_detail_photo_api_v1_capture_drafts__draft_id__details_post: {
         parameters: {
             query?: never;
@@ -5166,6 +5323,41 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureDraftResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_entry_api_v1_capture_drafts__draft_id__entry_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaptureEntry"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

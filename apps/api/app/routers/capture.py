@@ -1,14 +1,17 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.dependencies import require_role
+from app.integrations.openai import OpenAIImageCounter
 from app.models.user import User
 from app.schemas.capture import (
     CaptureDiscardedResponse,
+    CaptureCountResponse,
+    CaptureEntry,
     CaptureDraftPage,
     CaptureDraftResponse,
     CapturePublishedResponse,
@@ -58,7 +61,38 @@ def create_draft(
 def publish_draft(
     draft_id: UUID, payload: CapturePublishRequest, db: Session = Depends(get_db), user: User = Depends(editor),
 ):
-    return CapturePublishedResponse(item_id=CaptureService(db, user).publish(str(draft_id), payload.title, payload.description))
+    return CapturePublishedResponse(item_id=CaptureService(db, user).publish(str(draft_id), payload))
+
+
+@router.get("/drafts/{draft_id}", response_model=CaptureDraftResponse)
+def get_draft(draft_id: UUID, db: Session = Depends(get_db), user: User = Depends(editor)):
+    service = CaptureService(db, user)
+    return service.response(service.get_open(str(draft_id)))
+
+
+@router.put("/drafts/{draft_id}/entry", response_model=CaptureDraftResponse)
+def save_entry(draft_id: UUID, payload: CaptureEntry, db: Session = Depends(get_db), user: User = Depends(editor)):
+    service = CaptureService(db, user)
+    return service.response(service.save_entry(str(draft_id), payload))
+
+
+@router.post("/drafts/{draft_id}/count", response_model=CaptureCountResponse)
+def count_draft_photo(
+    draft_id: UUID, photo: UploadFile = File(...), item_name: str | None = Form(None, max_length=255),
+    db: Session = Depends(get_db), user: User = Depends(editor),
+):
+    CaptureService(db, user).get_open(str(draft_id))
+    db.rollback()
+    if not settings.openai_api_key:
+        raise HTTPException(503, "Fotozählung ohne OpenAI-Zugang nicht verfügbar.")
+    content = photo.file.read(settings.max_upload_size_mb * 1024 * 1024 + 1)
+    try:
+        result = OpenAIImageCounter().count_image(content, photo.content_type or "", item_name=item_name)
+    except HTTPException:
+        raise
+    except Exception as error:
+        raise HTTPException(502, "Fotozählung fehlgeschlagen. Die Stückzahl kann manuell eingetragen werden.") from error
+    return CaptureCountResponse(quantity=result["result_count"])
 
 
 @router.post("/drafts/{draft_id}/details", status_code=201, response_model=CaptureDraftResponse)

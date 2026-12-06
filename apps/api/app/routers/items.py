@@ -54,6 +54,7 @@ def _item_to_list_schema(entry: ItemListEntry) -> ItemListItem:
     return ItemListItem(
         id=str(item.id),
         name=item.name,
+        article_number=item.article_number,
         manufacturer=item.manufacturer,
         description=item.description,
         title_image_url=title_image.display_url if title_image else None,
@@ -86,6 +87,7 @@ def _item_to_detail_schema(db: Session, item) -> ItemDetailResponse:
     return ItemDetailResponse(
         id=str(item.id),
         name=item.name,
+        article_number=item.article_number,
         manufacturer=item.manufacturer,
         description=item.description,
         status=item.status,

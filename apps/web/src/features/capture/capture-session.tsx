@@ -8,8 +8,10 @@ import { Archive, Camera, ImagePlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
-import { fetchCaptureDrafts, fetchCaptureTarget, saveCaptureDetail, saveCaptureDraft, type CaptureDraft, type CaptureTarget } from "./api";
+import { getApiUrl } from "@/lib/env";
+import { fetchCaptureDraft, fetchCaptureDrafts, fetchCaptureTarget, saveCaptureDetail, saveCaptureDraft, type CaptureDraft, type CaptureTarget } from "./api";
 import { useCaptureOwner } from "./capture-access";
+import { CaptureEntryForm } from "./capture-entry-form";
 
 const imageTypes = "image/*,.heic,.heif";
 const cameraLabel = "Artikelfoto aufnehmen";
@@ -22,11 +24,20 @@ export function CaptureSession({ kind, id }: { kind: CaptureTarget["kind"]; id: 
   const [useAi, setUseAi] = useState(true);
   const [saved, setSaved] = useState(0);
   const [active, setActive] = useState<CaptureDraft>();
+  const [lastItem, setLastItem] = useState<string>();
+  const activeQuery = useQuery({
+    queryKey: ["capture", owner, "draft", active?.id],
+    queryFn: () => fetchCaptureDraft(active?.id ?? ""),
+    enabled: Boolean(active?.id),
+    refetchInterval: (query) => ["queued", "processing"].includes(query.state.data?.suggestion_status ?? active?.suggestion_status ?? "") ? 2500 : false,
+  });
+  const activeDraft = activeQuery.data ?? active;
   const aiAvailable = captureSettings.data?.ai_available === true;
   const save = useMutation({
     mutationFn: saveCaptureDraft,
     onSuccess: (draft) => {
       setActive(draft);
+      queryClient.setQueryData(["capture", owner, "draft", draft.id], draft);
       setSaved((count) => count + 1);
       void queryClient.invalidateQueries({ queryKey: ["capture", owner, "drafts"] });
     },
@@ -35,6 +46,7 @@ export function CaptureSession({ kind, id }: { kind: CaptureTarget["kind"]; id: 
     mutationFn: saveCaptureDetail,
     onSuccess: (draft) => {
       setActive(draft);
+      queryClient.setQueryData(["capture", owner, "draft", draft.id], draft);
       void queryClient.invalidateQueries({ queryKey: ["capture", owner, "drafts"] });
     },
   });
@@ -72,6 +84,8 @@ export function CaptureSession({ kind, id }: { kind: CaptureTarget["kind"]; id: 
       {target.data ? (
         <SectionCard icon={Camera} title="Artikel fotografieren">
           <div className="space-y-4">
+            {lastItem ? <p className="text-sm text-success" role="status">Artikel gespeichert. <Link className="underline" href={`/items/${lastItem}`}>Artikel öffnen</Link></p> : null}
+            {!active ? <>
             <label className="ui-button relative flex min-h-20 cursor-pointer items-center justify-center gap-3 rounded-xl px-5 py-5 text-lg font-semibold focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent has-[:disabled]:cursor-wait has-[:disabled]:opacity-60">
               <Camera aria-hidden="true" size={26} />
               {saved ? "Nächsten Artikel fotografieren" : cameraLabel}
@@ -82,6 +96,8 @@ export function CaptureSession({ kind, id }: { kind: CaptureTarget["kind"]; id: 
               Artikelfoto aus Mediathek
               <input aria-label="Artikelfoto aus Mediathek" accept={imageTypes} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" disabled={busy} onChange={(event) => capture(event.currentTarget)} type="file" />
             </label>
+            </> : null}
+            {activeDraft?.photo_url ? <img alt="Aktuelles Artikelfoto" className="max-h-40 w-full rounded-xl bg-surface object-contain" src={getApiUrl(activeDraft.photo_url)} /> : null}
             {active && detailLimit > 0 ? (
               <div className="space-y-2 rounded-xl border border-border p-3">
                 <p className="text-sm font-semibold">Zum aktuellen Artikel · {details} von {detailLimit} Detailfotos</p>
@@ -95,12 +111,12 @@ export function CaptureSession({ kind, id }: { kind: CaptureTarget["kind"]; id: 
                 </label>
               </div>
             ) : null}
-            {aiAvailable ? (
+            {!active && aiAvailable ? (
               <label className="flex items-start gap-3 rounded-xl border border-border p-3 text-sm">
                 <input checked={useAi} className="mt-1 accent-accent" onChange={(event) => setUseAi(event.target.checked)} type="checkbox" />
                 <span>Titel und Angaben per KI vorschlagen <span className="block text-ink/70">Gilt für den nächsten Artikel inklusive seiner Detailfotos. Die Fotos werden dafür an OpenAI gesendet.</span></span>
               </label>
-            ) : captureSettings.isPending ? null : <p className="text-sm text-ink/70">KI-Titel sind derzeit nicht verfügbar. Du kannst alle Entwürfe später benennen.</p>}
+            ) : active || captureSettings.isPending ? null : <p className="text-sm text-ink/70">KI-Titel sind derzeit nicht verfügbar. Du kannst alle Entwürfe später benennen.</p>}
             <p aria-live="polite" className="text-sm font-medium">
               {busy ? "Foto wird gespeichert. Bitte diese Seite offen lassen." : saved ? `${saved} ${saved === 1 ? "Entwurf gespeichert" : "Entwürfe gespeichert"}.` : "Fotos erscheinen zuerst in deinen Entwürfen."}
             </p>
@@ -116,6 +132,9 @@ export function CaptureSession({ kind, id }: { kind: CaptureTarget["kind"]; id: 
                 <Button onClick={() => detail.variables && detail.mutate(detail.variables)} type="button">Detailfoto erneut speichern</Button>
               </div>
             ) : null}
+            {activeDraft ? <CaptureEntryForm bins={target.data.bins ?? []} disabled={busy} draft={activeDraft} key={activeDraft.id}
+              onDeferred={() => { setActive(undefined); detail.reset(); }}
+              onPublished={(itemId) => { setLastItem(itemId); setActive(undefined); detail.reset(); }} /> : null}
           </div>
         </SectionCard>
       ) : null}

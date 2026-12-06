@@ -14,6 +14,7 @@ class Item(ModelBase, TimestampMixin):
 
     name: Mapped[str] = mapped_column(String(255), index=True)
     manufacturer: Mapped[Optional[str]] = mapped_column(String(255), nullable=True, index=True)
+    article_number: Mapped[str | None] = mapped_column(String(120))
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     category_id: Mapped[Optional[str]] = mapped_column(ForeignKey("categories.id"), nullable=True)
     item_type_id: Mapped[Optional[str]] = mapped_column(ForeignKey("item_types.id"), nullable=True)

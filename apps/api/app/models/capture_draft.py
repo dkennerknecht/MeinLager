@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Index, Integer, JSON, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import ModelBase, TimestampMixin
@@ -27,6 +27,7 @@ class CaptureDraft(ModelBase, TimestampMixin):
     suggestion_status: Mapped[str] = mapped_column(String(12))
     suggested_title: Mapped[str | None] = mapped_column(String(255))
     suggested_description: Mapped[str | None] = mapped_column(Text)
+    entry: Mapped[dict | None] = mapped_column(JSON)
     suggestion_claim: Mapped[str | None] = mapped_column(String(36))
     suggestion_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

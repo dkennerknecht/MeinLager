@@ -9,9 +9,9 @@ from app.core.config import settings
 from app.core.errors import api_error
 from app.models.capture_draft import CaptureDetailPhoto, CaptureDraft
 from app.models.media import ItemImage
-from app.models.storage import StorageDrawer, StorageShelf
+from app.models.storage import StorageBin, StorageDrawer, StorageShelf
 from app.models.user import User
-from app.schemas.capture import CaptureDraftResponse, CaptureTargetKind, CaptureTargetResponse
+from app.schemas.capture import CaptureBinResponse, CaptureDraftResponse, CaptureEntry, CapturePublishRequest, CaptureTargetKind, CaptureTargetResponse
 from app.core.images import write_capture_photo
 from app.services.item_service import ItemService
 
@@ -36,7 +36,13 @@ class CaptureService:
         label = f"{shelf.location.name} / {shelf.label or shelf.code}"
         if drawer is not None:
             label += f" / Schublade {drawer.code}"
-        return CaptureTargetResponse(kind=kind, id=target_id, label=label), {
+        parent = StorageBin.drawer_id == drawer.id if drawer else (
+            (StorageBin.shelf_id == shelf.id) & StorageBin.drawer_id.is_(None)
+        )
+        bins = self.db.scalars(select(StorageBin).where(parent).order_by(StorageBin.code, StorageBin.id))
+        return CaptureTargetResponse(kind=kind, id=target_id, label=label, bins=[
+            CaptureBinResponse(id=bin_entry.id, label=bin_entry.label or bin_entry.code) for bin_entry in bins
+        ]), {
             "location_id": shelf.location_id, "shelf_id": shelf.id, "drawer_id": drawer.id if drawer else None,
         }
 
@@ -130,14 +136,36 @@ class CaptureService:
             raise
         return draft
 
-    def publish(self, draft_id: str, title: str, description: str | None = None) -> str:
+    def save_entry(self, draft_id: str, entry: CaptureEntry) -> CaptureDraft:
+        draft = self.get_open(draft_id, lock=True)
+        self._entry_assignment(draft, entry)
+        draft.entry = entry.model_dump(mode="json", exclude_none=True)
+        self.db.commit()
+        return draft
+
+    def get_open(self, draft_id: str, *, lock: bool = False) -> CaptureDraft:
+        draft = self.get(draft_id, lock=lock)
+        if draft.published_at is not None:
+            raise api_error(409, "CAPTURE_ALREADY_PUBLISHED", "Der Entwurf wurde bereits als Artikel angelegt.")
+        return draft
+
+    def _entry_assignment(self, draft: CaptureDraft, entry: CaptureEntry) -> dict:
+        target, assignment = self.target(draft.target_kind, draft.target_id)
+        if entry.bin_id:
+            bin_id = str(entry.bin_id)
+            if not any(bin_entry.id == bin_id for bin_entry in target.bins):
+                raise api_error(422, "CAPTURE_BIN_MISMATCH", "Das Fach gehört nicht zum gewählten Lagerplatz.")
+            assignment["bin_id"] = bin_id
+        return assignment
+
+    def publish(self, draft_id: str, entry: CapturePublishRequest) -> str:
         draft = self.get(draft_id, lock=True)
         if draft.published_at is not None:
             if draft.published_item_id is None:
                 raise api_error(409, "CAPTURE_ITEM_REMOVED", "Der bereits angelegte Artikel wurde gelöscht.")
             return draft.published_item_id
 
-        _, assignment = self.target(draft.target_kind, draft.target_id)
+        assignment = self._entry_assignment(draft, entry)
         if draft.photo_path is None:
             raise api_error(409, "CAPTURE_PHOTO_MISSING", "Das Foto des Entwurfs fehlt.")
         source = settings.upload_root / draft.photo_path
@@ -149,7 +177,9 @@ class CaptureService:
         if any(not path.is_file() for path, _, _ in photos):
             raise api_error(409, "CAPTURE_PHOTO_MISSING", "Ein Foto des Entwurfs fehlt.")
         item = ItemService(self.db).create_item(
-            {"name": title, "description": description or None, "unit": "pcs", **assignment}, self.owner, commit=False,
+            {"name": entry.title, "description": entry.description or None, "article_number": entry.article_number or None,
+             "manufacturer": entry.manufacturer, "initial_stock": entry.quantity or None, "unit": "pcs", **assignment},
+            self.owner, commit=False,
         )
         destinations = []
         try:
@@ -205,6 +235,7 @@ class CaptureService:
             published_at=draft.published_at, published_item_id=draft.published_item_id,
             detail_photo_urls=[f"/uploads/{detail.relative_path}" for detail in draft.detail_photos],
             detail_photo_limit=_detail_limit(), suggested_description=draft.suggested_description,
+            entry=CaptureEntry.model_validate(draft.entry) if draft.entry is not None else None,
         )
 
 

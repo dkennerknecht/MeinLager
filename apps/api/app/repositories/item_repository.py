@@ -68,7 +68,10 @@ class ItemRepository:
     ):
         stmt = select(Item)
         if q and (term := q.strip()):
-            stmt = stmt.where(or_(Item.name.icontains(term, autoescape=True), Item.manufacturer.icontains(term, autoescape=True)))
+            stmt = stmt.where(or_(
+                Item.name.icontains(term, autoescape=True), Item.manufacturer.icontains(term, autoescape=True),
+                Item.article_number.icontains(term, autoescape=True),
+            ))
         if category_id:
             stmt = stmt.where(Item.category_id == category_id)
         if manufacturer:

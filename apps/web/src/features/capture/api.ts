@@ -3,6 +3,7 @@ import { apiFetch, uploadFetch } from "@/lib/api";
 
 export type CaptureTarget = ApiSchema<"CaptureTargetResponse">;
 export type CaptureDraft = ApiSchema<"CaptureDraftResponse">;
+export type CaptureEntry = ApiSchema<"CaptureEntry">;
 export const capturePageSize = 30;
 
 export function captureHref(kind: CaptureTarget["kind"], id: string) {
@@ -34,10 +35,25 @@ export function saveCaptureDetail(input: { draftId: string; photoId: string; fil
   return uploadFetch<CaptureDraft>(`/api/v1/capture/drafts/${input.draftId}/details`, data);
 }
 
-export function publishCaptureDraft(id: string, title: string, description?: string) {
+export function fetchCaptureDraft(id: string) {
+  return apiFetch<CaptureDraft>(`/api/v1/capture/drafts/${id}`);
+}
+
+export function saveCaptureEntry(id: string, entry: CaptureEntry) {
+  return apiFetch<CaptureDraft>(`/api/v1/capture/drafts/${id}/entry`, { method: "PUT", body: JSON.stringify(entry) });
+}
+
+export function countCapturePhoto(id: string, file: File, itemName: string) {
+  const data = new FormData();
+  data.append("photo", file);
+  if (itemName) data.append("item_name", itemName);
+  return uploadFetch<ApiSchema<"CaptureCountResponse">>(`/api/v1/capture/drafts/${id}/count`, data);
+}
+
+export function publishCaptureDraft(id: string, entry: ApiSchema<"CapturePublishRequest">) {
   return apiFetch<ApiSchema<"CapturePublishedResponse">>(`/api/v1/capture/drafts/${id}/publish`, {
     method: "POST",
-    body: JSON.stringify({ title, description }),
+    body: JSON.stringify(entry),
   });
 }
 

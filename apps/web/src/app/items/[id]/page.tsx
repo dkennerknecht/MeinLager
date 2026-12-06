@@ -46,6 +46,7 @@ const inputClassName = "w-full rounded-2xl border border-border bg-surface px-4 
 
 type ItemEditState = {
   name: string;
+  article_number: string;
   manufacturer: string;
   description: string;
   unit: string;
@@ -73,6 +74,7 @@ type OverviewAttribute = NonNullable<ItemDetail["attribute_values"]>[number];
 
 function createItemEditState(data: {
   name: string;
+  article_number?: string | null;
   manufacturer?: string | null;
   description?: string | null;
   unit: string;
@@ -83,6 +85,7 @@ function createItemEditState(data: {
 }): ItemEditState {
   return {
     name: data.name,
+    article_number: data.article_number ?? "",
     manufacturer: data.manufacturer ?? "",
     description: data.description ?? "",
     unit: data.unit,
@@ -329,6 +332,7 @@ export default function ItemDetailPage() {
     }
     itemMutation.mutate({
       name: itemForm.name,
+      article_number: itemForm.article_number.trim() || null,
       manufacturer: itemForm.manufacturer || null,
       description: itemForm.description || null,
       unit: itemForm.unit,
@@ -593,6 +597,10 @@ export default function ItemDetailPage() {
                   <input className={inputClassName} onChange={(event) => handleItemFieldChange("name", event.target.value)} value={itemForm.name} />
                 </label>
                 <label className="space-y-2">
+                  <span className="text-sm font-medium text-ink">Artikelnummer</span>
+                  <input className={inputClassName} maxLength={120} onChange={(event) => handleItemFieldChange("article_number", event.target.value)} value={itemForm.article_number} />
+                </label>
+                <label className="space-y-2">
                   <span className="text-sm font-medium text-ink">Hersteller</span>
                   <input className={inputClassName} onChange={(event) => handleItemFieldChange("manufacturer", event.target.value)} value={itemForm.manufacturer} />
                 </label>
@@ -689,6 +697,7 @@ export default function ItemDetailPage() {
                   }
                 />
                 <InfoListItem label="Hersteller" value={data.manufacturer || "Nicht gesetzt"} />
+                <InfoListItem label="Artikelnummer" value={data.article_number || "Nicht gesetzt"} />
                 {overviewAttributes.map((attribute) => (
                   <InfoListItem
                     key={attribute.attribute_id}

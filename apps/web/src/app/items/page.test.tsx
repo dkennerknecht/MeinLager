@@ -103,7 +103,7 @@ test("Items page requests filtered pages and resets the offset when the search, 
   expect(screen.getByText("51–52 von 52 Artikeln")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Weiter" })).toBeDisabled();
 
-  fireEvent.change(screen.getByPlaceholderText("Artikel oder Hersteller suchen"), { target: { value: "acme" } });
+  fireEvent.change(screen.getByPlaceholderText("Artikel, Artikelnummer oder Hersteller suchen"), { target: { value: "acme" } });
   expect(mockUseItemPage).toHaveBeenLastCalledWith(expect.objectContaining({ q: "acme", offset: 0 }));
   fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
   fireEvent.change(screen.getByLabelText("Kategorie filtern"), { target: { value: "electrical" } });
