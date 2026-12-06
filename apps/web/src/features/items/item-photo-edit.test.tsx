@@ -4,7 +4,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 import { ItemPhotoEdit } from "./item-photo-edit";
 
-const api = vi.hoisted(() => ({ getPhotoEdit: vi.fn(), queuePhotoEdit: vi.fn() }));
+const api = vi.hoisted(() => ({ choosePhotoDisplay: vi.fn(), cropPhotoEdit: vi.fn(), getPhotoEdit: vi.fn(), queuePhotoEdit: vi.fn() }));
 vi.mock("./item-photo-edit-api", () => api);
 
 function renderEdit(canEdit = true) {
@@ -44,4 +44,17 @@ test("viewers can compare the labeled photos without queueing an edit", async ()
   expect(screen.queryByRole("img", { name: "KI-Version" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Original und KI-Version vergleichen" }));
   expect(screen.getByRole("img", { name: "KI-Version" })).toBeInTheDocument();
+});
+
+test("editors can take over and revert the AI version", async () => {
+  const ready = { available: true, status: "ready", edited_url: "/uploads/item-edits/photo/edit.jpg" };
+  api.getPhotoEdit.mockResolvedValue(ready);
+  api.choosePhotoDisplay.mockResolvedValueOnce({ ...ready, preferred: true }).mockResolvedValueOnce({ ...ready, preferred: false });
+  renderEdit();
+  fireEvent.click(await screen.findByRole("button", { name: "KI-Version übernehmen" }));
+  expect(await screen.findByRole("status")).toHaveTextContent("Anzeigebild");
+  expect(api.choosePhotoDisplay).toHaveBeenCalledWith("item", "photo", true);
+  fireEvent.click(screen.getByRole("button", { name: "Original anzeigen" }));
+  await screen.findByRole("button", { name: "KI-Version übernehmen" });
+  expect(api.choosePhotoDisplay).toHaveBeenCalledWith("item", "photo", false);
 });

@@ -112,6 +112,11 @@ class PostgresRestore:
                 )
             if connection.execute("SELECT to_regclass('public.item_image_edits')").fetchone()[0]:
                 queries.append("SELECT relative_path FROM public.item_image_edits WHERE relative_path IS NOT NULL")
+                if connection.execute(
+                    "SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' "
+                    "AND table_name = 'item_image_edits' AND column_name = 'uncropped_path'"
+                ).fetchone():
+                    queries.append("SELECT uncropped_path FROM public.item_image_edits WHERE uncropped_path IS NOT NULL")
                 connection.execute(
                     "UPDATE public.item_image_edits SET status = 'failed', error_code = 'interrupted', "
                     "started_at = NULL WHERE status IN ('queued', 'processing')"

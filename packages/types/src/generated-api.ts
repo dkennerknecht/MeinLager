@@ -1331,6 +1331,24 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        /** Choose Display Image */
+        patch: operations["choose_display_image_api_v1_items__item_id__images__image_id__ai_edit_patch"];
+        trace?: never;
+    };
+    "/api/v1/items/{item_id}/images/{image_id}/ai-edit/crop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Crop Image Edit */
+        post: operations["crop_image_edit_api_v1_items__item_id__images__image_id__ai_edit_crop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -2513,18 +2531,37 @@ export interface components {
             /** Error */
             error?: string | null;
             /**
+             * Framed
+             * @default false
+             */
+            framed: boolean;
+            /**
+             * Preferred
+             * @default false
+             */
+            preferred: boolean;
+            /**
              * Status
              * @enum {string}
              */
             status: "not_started" | "queued" | "processing" | "ready" | "failed";
+            /** Uncropped Url */
+            uncropped_url?: string | null;
         };
         /** ItemImageOrderUpdate */
         ItemImageOrderUpdate: {
             /** Image Ids */
             image_ids: string[];
         };
+        /** ItemImagePreference */
+        ItemImagePreference: {
+            /** Use Edited */
+            use_edited: boolean;
+        };
         /** ItemImageResponse */
         ItemImageResponse: {
+            /** Display Url */
+            display_url?: string | null;
             /** Id */
             id: string;
             /** Mime Type */
@@ -6324,6 +6361,74 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemImageEditResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_display_image_api_v1_items__item_id__images__image_id__ai_edit_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+                image_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemImagePreference"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemImageEditResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    crop_image_edit_api_v1_items__item_id__images__image_id__ai_edit_crop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+                image_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -95,7 +95,7 @@ def get_image(relative_path: str, db: Session = Depends(get_db), user: User = De
         if not has_required_role((role.name for role in user.roles), "VIEWER"):
             raise _not_found()
         edit = db.get(ItemImageEdit, owner_id)
-        if edit is None or edit.status != "ready" or edit.relative_path != relative_path:
+        if edit is None or edit.status != "ready" or relative_path not in {edit.relative_path, edit.uncropped_path}:
             raise _not_found()
     else:
         raise _not_found()

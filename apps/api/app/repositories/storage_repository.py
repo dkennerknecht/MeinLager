@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.models.storage import ItemStorageAssignment, StorageBin, StorageDrawer, StorageLocation, StorageShelf
 from app.models.item import Item
+from app.models.media import ItemImage
 
 
 class StorageRepository:
@@ -48,7 +49,7 @@ class StorageRepository:
         drawer_ids: Collection[str] | None = None,
     ) -> list[ItemStorageAssignment]:
         stmt = select(ItemStorageAssignment).options(
-            joinedload(ItemStorageAssignment.item).joinedload(Item.images),
+            joinedload(ItemStorageAssignment.item).joinedload(Item.images).joinedload(ItemImage.edit),
             joinedload(ItemStorageAssignment.location),
             joinedload(ItemStorageAssignment.shelf),
             joinedload(ItemStorageAssignment.drawer),

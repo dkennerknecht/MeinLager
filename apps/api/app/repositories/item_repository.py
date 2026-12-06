@@ -90,7 +90,7 @@ class ItemRepository:
 
     def list_matches(self, stmt, limit: int, offset: int) -> list[Item]:
         stmt = (
-            stmt.options(selectinload(Item.images))
+            stmt.options(selectinload(Item.images).joinedload(ItemImage.edit))
             .order_by(func.lower(Item.name), Item.id)
             .offset(offset)
             .limit(limit)
@@ -100,7 +100,7 @@ class ItemRepository:
     def recent_items(self, limit: int) -> list[Item]:
         stmt = (
             select(Item)
-            .options(selectinload(Item.images))
+            .options(selectinload(Item.images).joinedload(ItemImage.edit))
             .order_by(Item.updated_at.desc(), Item.created_at.desc(), Item.id)
             .limit(limit)
         )
@@ -170,7 +170,7 @@ class ItemRepository:
     def get(self, item_id: str) -> Item | None:
         stmt = (
             select(Item)
-            .options(joinedload(Item.category), joinedload(Item.item_type), joinedload(Item.images))
+            .options(joinedload(Item.category), joinedload(Item.item_type), joinedload(Item.images).joinedload(ItemImage.edit))
             .where(Item.id == item_id)
         )
         return self.db.scalars(stmt).unique().first()

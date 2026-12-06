@@ -14,3 +14,13 @@ export function getPhotoEdit(itemId: string, imageId: string, signal?: AbortSign
 export function queuePhotoEdit(itemId: string, imageId: string) {
   return apiFetch<PhotoEditState>(photoEditPath(itemId, imageId), { method: "POST" });
 }
+
+export function choosePhotoDisplay(itemId: string, imageId: string, useEdited: boolean) {
+  return apiFetch<PhotoEditState>(photoEditPath(itemId, imageId), {
+    method: "PATCH", body: JSON.stringify({ use_edited: useEdited }),
+  });
+}
+
+export function cropPhotoEdit(itemId: string, imageId: string) {
+  return apiFetch<PhotoEditState>(`${photoEditPath(itemId, imageId)}/crop`, { method: "POST" });
+}

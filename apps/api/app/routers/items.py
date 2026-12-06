@@ -56,7 +56,7 @@ def _item_to_list_schema(entry: ItemListEntry) -> ItemListItem:
         name=item.name,
         manufacturer=item.manufacturer,
         description=item.description,
-        title_image_url=f"/uploads/{title_image.relative_path}" if title_image else None,
+        title_image_url=title_image.display_url if title_image else None,
         status=item.status,
         unit=item.unit,
         minimum_stock=float(item.minimum_stock) if item.minimum_stock is not None else None,
@@ -120,7 +120,10 @@ def _item_to_detail_schema(db: Session, item) -> ItemDetailResponse:
         ],
         missing_required_attributes=missing,
         images=[
-            ItemImageResponse(id=str(image.id), original_name=image.original_name, mime_type=image.mime_type, relative_path=image.relative_path, position=image.position)
+            ItemImageResponse(
+                id=str(image.id), original_name=image.original_name, mime_type=image.mime_type,
+                relative_path=image.relative_path, position=image.position, display_url=image.display_url,
+            )
             for image in item.images
         ],
     )

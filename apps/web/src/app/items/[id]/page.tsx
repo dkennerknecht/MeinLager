@@ -305,11 +305,12 @@ export default function ItemDetailPage() {
   const imageUrls =
     orderedImages.map((image) => ({
       id: image.id,
-      url: getApiUrl(`/uploads/${image.relative_path}`),
+      url: getApiUrl(image.display_url || `/uploads/${image.relative_path}`),
       alt: image.original_name || data.name
     }));
   const primaryImage = activeImage;
-  const primaryImageUrl = primaryImage ? getApiUrl(`/uploads/${primaryImage.relative_path}`) : null;
+  const originalImageUrl = primaryImage ? getApiUrl(`/uploads/${primaryImage.relative_path}`) : null;
+  const primaryImageUrl = primaryImage?.display_url ? getApiUrl(primaryImage.display_url) : originalImageUrl;
 
   const handleItemFieldChange = (field: keyof ItemEditState, value: string) => {
     setItemForm((current) => (current ? { ...current, [field]: value } : current));
@@ -501,7 +502,7 @@ export default function ItemDetailPage() {
               <button className="relative aspect-[4/3] w-full cursor-zoom-in" onClick={() => setIsLightboxOpen(true)} type="button">
                 <Image
                   alt={primaryImage?.original_name ?? data.name}
-                  className="object-cover"
+                  className="object-contain"
                   fill
                   sizes="(min-width: 1280px) 36vw, 100vw"
                   src={primaryImageUrl}
@@ -557,8 +558,8 @@ export default function ItemDetailPage() {
               ))}
             </div>
           ) : null}
-          {primaryImage && primaryImageUrl ? (
-            <ItemPhotoEdit canEdit={canEditItem} imageId={primaryImage.id} itemId={params.id} key={primaryImage.id} originalUrl={primaryImageUrl} />
+          {primaryImage && originalImageUrl ? (
+            <ItemPhotoEdit canEdit={canEditItem} imageId={primaryImage.id} itemId={params.id} key={primaryImage.id} originalUrl={originalImageUrl} />
           ) : null}
           {isEditingItem ? (
             <UploadDropzone

@@ -35,6 +35,7 @@ export type ItemImage = {
   original_name: string;
   mime_type?: string;
   relative_path: string;
+  display_url?: string | null;
   position?: number;
 };
 

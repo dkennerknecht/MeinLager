@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Index, Integer, String
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -22,6 +22,13 @@ class ItemImage(ModelBase, TimestampMixin):
     created_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
 
     item = relationship("Item", back_populates="images")
+    edit: Mapped[ItemImageEdit | None] = relationship(cascade="all, delete-orphan", passive_deletes=True)
+
+    @property
+    def display_url(self) -> str:
+        edit = self.edit
+        path = edit.relative_path if edit and edit.preferred and edit.status == "ready" else None
+        return f"/uploads/{path or self.relative_path}"
 
 
 class ItemImageEdit(TimestampMixin, Base):
@@ -38,3 +45,6 @@ class ItemImageEdit(TimestampMixin, Base):
     attempt_id: Mapped[str] = mapped_column(String(36))
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     error_code: Mapped[str | None] = mapped_column(String(32))
+    preferred: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    framed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    uncropped_path: Mapped[str | None] = mapped_column(String(512))

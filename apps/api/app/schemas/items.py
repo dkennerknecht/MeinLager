@@ -59,6 +59,7 @@ class ItemImageResponse(BaseModel):
     mime_type: str
     relative_path: str
     position: int
+    display_url: str | None = None
 
 
 class ItemImageOrderUpdate(BaseModel):

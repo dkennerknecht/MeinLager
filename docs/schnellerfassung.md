@@ -13,6 +13,8 @@ Die optionale KI nutzt den serverseitigen `OPENAI_API_KEY` und schickt nur das a
 
 ## Artikelfoto mit KI aufbereiten
 
-Nach dem Anlegen des Artikels das gewünschte Foto auf der Artikelseite auswählen und **Mit KI aufbereiten** antippen. Die Bearbeitung läuft im Hintergrund und legt pro Original eine separate Version ab. Beide Fotos werden im Vergleich nebeneinander angezeigt und lassen sich einzeln groß öffnen. Für Aufdrucke und technische Merkmale ist das Original maßgeblich. Die normale Artikelgalerie und Bilderkennung verwenden weiterhin das Original.
+Nach dem Anlegen des Artikels das gewünschte Foto auf der Artikelseite auswählen und **Mit KI aufbereiten** antippen. Die Bearbeitung läuft im Hintergrund und legt pro Original eine separate Version ab. Bei geeignetem Hintergrund wird der Bildausschnitt zusätzlich lokal enger zugeschnitten. **Enger zuschneiden** wendet denselben lokalen Zuschnitt auf eine vorhandene KI-Version an, ohne einen neuen OpenAI-Aufruf.
+
+Mit **KI-Version übernehmen** legst du fest, welche Version dieses Fotos in der Galerie angezeigt wird. Beim ersten Galeriefoto gilt die Auswahl auch als Vorschaubild in der Artikelliste und im Lager. **Original anzeigen** macht die Auswahl rückgängig. Das Original und eine gegebenenfalls unbeschnittene KI-Version bleiben verfügbar. Für Aufdrucke und technische Merkmale ist das Original maßgeblich.
 
 Die Bearbeitung erfolgt nur auf Nachfrage und setzt Schreibrechte voraus. Sie nutzt den vorhandenen serverseitigen `OPENAI_API_KEY`. Modell und Freigabe sind unabhängig von der Titelerkennung über `ITEM_PHOTO_AI_MODEL` und `ITEM_PHOTO_AI_ENABLED` konfigurierbar. Das Ergebnis wird regulär mitgesichert.

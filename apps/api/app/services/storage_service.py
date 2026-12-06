@@ -234,7 +234,7 @@ class StorageService:
             "item_id": item.id,
             "item_name": item.name,
             "manufacturer": item.manufacturer,
-            "title_image_url": f"/uploads/{item.images[0].relative_path}" if item.images else None,
+            "title_image_url": item.images[0].display_url if item.images else None,
             "location_id": location.id if location else None,
             "location_name": location.name if location else None,
             "location_code": location.code if location else None,
