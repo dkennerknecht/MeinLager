@@ -68,7 +68,7 @@ beforeEach(() => {
 test("Inventory detail shows AI controls for editable sessions", () => {
   render(<InventoryDetailPage />);
 
-  expect(screen.getByText("KI-Vorschlag")).toBeInTheDocument();
+  expect(screen.getByText("Zählvorschlag per Foto")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Finalisieren" })).toBeInTheDocument();
 });
 

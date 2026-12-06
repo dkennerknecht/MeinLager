@@ -7,4 +7,5 @@ export type AiCountRun = {
   model_version?: string | null;
   trained_at?: string | null;
   meta?: Record<string, unknown> | null;
+  can_apply: boolean;
 };

@@ -12,7 +12,7 @@ from app.models.media import ItemImage
 from app.models.storage import StorageDrawer, StorageShelf
 from app.models.user import User
 from app.schemas.capture import CaptureDraftResponse, CaptureTargetKind, CaptureTargetResponse
-from app.services.capture_image import write_capture_photo
+from app.core.images import write_capture_photo
 from app.services.item_service import ItemService
 
 

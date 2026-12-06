@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.dependencies import require_role
-from app.schemas.ai import AiCountRunResponse
+from app.schemas.ai import AiCountConfirmation, AiCountRunResponse
 from app.schemas.items import (
     ItemAiCountApplyResponse,
     ItemBulkDelete,
@@ -270,7 +270,7 @@ def put_item_attributes(
 
 
 @router.post("/{item_id}/ai-count", response_model=AiCountRunResponse)
-async def count_item_from_image(
+def count_item_from_image(
     item_id: str,
     file: UploadFile = File(...),
     provider: str | None = Query(default=None),
@@ -278,7 +278,7 @@ async def count_item_from_image(
     user=Depends(require_role("EDITOR")),
 ):
     service = AiCountService(db)
-    run = await service.count_from_image(file, actor_user=user, item_id=item_id, provider_override=provider)
+    run = service.count_from_image(file, actor_user=user, item_id=item_id, provider_override=provider)
     return AiCountRunResponse(**service.serialize_run(run))
 
 
@@ -286,10 +286,11 @@ async def count_item_from_image(
 def apply_item_ai_count(
     item_id: str,
     run_id: str,
+    confirmation: AiCountConfirmation,
     db: Session = Depends(get_db),
     user=Depends(require_role("EDITOR")),
 ):
-    payload = AiCountService(db).apply_item_count_run(item_id, run_id, user)
+    payload = AiCountService(db).apply_item_count_run(item_id, run_id, user, confirmation.checked_count)
     return ItemAiCountApplyResponse(**payload)
 
 

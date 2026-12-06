@@ -50,11 +50,11 @@ def _mock_ai_count_provider(monkeypatch, result_count: int = 5, confidence: floa
     monkeypatch.setattr(settings, "ai_count_provider", "openai")
     monkeypatch.setattr(settings, "openai_api_key", "test-openai-key")
 
-    def fake_count_image(self, image_bytes: bytes, mime_type: str):
+    def fake_count_image(self, image_bytes: bytes, mime_type: str, *, item_name=None):
         return {
             "result_count": result_count,
             "confidence": confidence,
-            "grouped_result_json": {"provider": "test", "mime_type": mime_type, "bytes": len(image_bytes)},
+            "grouped_result_json": {"provider": "openai", "method": "whole_objects_v1", "mime_type": mime_type, "bytes": len(image_bytes)},
             "notes": "mocked",
             "raw_provider_response_json": {"mocked": True},
         }
@@ -504,8 +504,13 @@ def test_item_ai_count_apply_creates_correction_and_history(writer_client, monke
     run = run_response.json()
     assert run["status"] == "COMPLETED"
     assert run["result_count"] == 8
+    assert run["can_apply"] is True
+    incorrect = writer_client.post(f"/api/v1/items/{item['id']}/ai-count-runs/{run['id']}/apply", json={"checked_count": 4})
+    assert incorrect.status_code == 409
+    assert incorrect.json()["error"]["code"] == "AI_COUNT_CONFIRMATION_MISMATCH"
+    assert writer_client.get(f"/api/v1/items/{item['id']}").json()["current_stock"] == 3
 
-    apply_response = writer_client.post(f"/api/v1/items/{item['id']}/ai-count-runs/{run['id']}/apply")
+    apply_response = writer_client.post(f"/api/v1/items/{item['id']}/ai-count-runs/{run['id']}/apply", json={"checked_count": 8})
     assert apply_response.status_code == 200, apply_response.text
     apply_payload = apply_response.json()
     assert apply_payload["target_stock"] == 8.0
@@ -536,7 +541,7 @@ def test_item_ai_count_apply_returns_no_change_if_stock_already_matches(writer_c
     )
     run_id = run_response.json()["id"]
 
-    apply_response = writer_client.post(f"/api/v1/items/{item['id']}/ai-count-runs/{run_id}/apply")
+    apply_response = writer_client.post(f"/api/v1/items/{item['id']}/ai-count-runs/{run_id}/apply", json={"checked_count": 4})
     assert apply_response.status_code == 200, apply_response.text
     payload = apply_response.json()
     assert payload["applied"] is False
@@ -555,7 +560,7 @@ def test_item_ai_count_apply_rejects_wrong_item_run_pair(writer_client, monkeypa
     )
     run_id = run_response.json()["id"]
 
-    apply_response = writer_client.post(f"/api/v1/items/{item_two['id']}/ai-count-runs/{run_id}/apply")
+    apply_response = writer_client.post(f"/api/v1/items/{item_two['id']}/ai-count-runs/{run_id}/apply", json={"checked_count": 5})
     assert apply_response.status_code == 400, apply_response.text
     assert apply_response.json()["error"]["code"] == "AI_COUNT_RUN_ITEM_MISMATCH"
 
@@ -785,7 +790,7 @@ def test_inventory_row_ai_count_apply_sets_counted_stock(writer_client, monkeypa
     assert run_response.status_code == 200, run_response.text
     run_id = run_response.json()["id"]
 
-    apply_response = writer_client.post(f"/api/v1/inventory/rows/{row['id']}/ai-count-runs/{run_id}/apply")
+    apply_response = writer_client.post(f"/api/v1/inventory/rows/{row['id']}/ai-count-runs/{run_id}/apply", json={"checked_count": 7})
     assert apply_response.status_code == 200, apply_response.text
     payload = apply_response.json()
     assert payload["status"] == "COUNTED"
@@ -812,7 +817,7 @@ def test_non_editor_cannot_count_or_apply_ai_runs(client, monkeypatch):
     )
     assert count_response.status_code == 403
 
-    apply_response = client.post(f"/api/v1/items/{item['id']}/ai-count-runs/{run_id}/apply")
+    apply_response = client.post(f"/api/v1/items/{item['id']}/ai-count-runs/{run_id}/apply", json={"checked_count": 3})
     assert apply_response.status_code == 403
 
 
@@ -822,7 +827,7 @@ def test_ai_count_returns_clear_quota_error_message(writer_client, monkeypatch):
     monkeypatch.setattr(settings, "ai_count_provider", "openai")
     monkeypatch.setattr(settings, "openai_api_key", "test-openai-key")
 
-    def fake_count_image(self, image_bytes: bytes, mime_type: str):
+    def fake_count_image(self, image_bytes: bytes, mime_type: str, *, item_name=None):
         raise RuntimeError("insufficient_quota")
 
     monkeypatch.setattr(OpenAIImageCounter, "count_image", fake_count_image)

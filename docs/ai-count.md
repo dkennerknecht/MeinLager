@@ -1,8 +1,13 @@
 # MeinLager AI Count
 
-AI Count ist eine Vorschlagsfunktion.
+Auf Artikel- und Inventurseiten verwendet MeinLager OpenAI Vision. Der
+Artikelname wird als Kontext zusammen mit einer ausgerichteten JPEG-Version
+ohne EXIF an den Provider uebermittelt. OpenCV und Count-ML bleiben fuer
+lokale Experimente verfuegbar. Ihre Ergebnisse und aeltere Vorschlaege
+koennen keinen Bestand buchen.
 
-- keine automatische Buchung
+- keine automatische Buchung: Die am Foto gepruefte Zahl muss explizit eingegeben werden und dem Vorschlag entsprechen.
+- bei uneindeutiger Anzahl oder widerspruechlichem Gegencheck kommt kein Vorschlag zur Buchung
 - nutzbar auf Item-Detail und Inventory Row
 - Bildtypen: JPEG, PNG, WEBP
 - Groesse serverseitig begrenzt

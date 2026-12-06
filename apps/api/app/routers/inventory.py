@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.dependencies import require_role
-from app.schemas.ai import AiCountRunResponse
+from app.schemas.ai import AiCountConfirmation, AiCountRunResponse
 from app.schemas.inventory import (
     InventoryFinalizeResponse,
     InventorySessionCreate,
@@ -86,7 +86,7 @@ def finalize_session(session_id: str, db: Session = Depends(get_db), user=Depend
 
 
 @router.post("/rows/{row_id}/ai-count", response_model=AiCountRunResponse)
-async def inventory_row_ai_count(
+def inventory_row_ai_count(
     row_id: str,
     file: UploadFile = File(...),
     provider: str | None = Query(default=None),
@@ -94,7 +94,7 @@ async def inventory_row_ai_count(
     user=Depends(require_role("EDITOR")),
 ):
     service = AiCountService(db)
-    run = await service.count_from_image(file, actor_user=user, inventory_row_id=row_id, provider_override=provider)
+    run = service.count_from_image(file, actor_user=user, inventory_row_id=row_id, provider_override=provider)
     return AiCountRunResponse(**service.serialize_run(run))
 
 
@@ -102,8 +102,11 @@ async def inventory_row_ai_count(
 def apply_inventory_row_ai_count(
     row_id: str,
     run_id: str,
+    confirmation: AiCountConfirmation,
     db: Session = Depends(get_db),
     user=Depends(require_role("EDITOR")),
 ):
-    row = AiCountService(db).apply_inventory_row_count_run(row_id=row_id, run_id=run_id, actor_user=user)
+    row = AiCountService(db).apply_inventory_row_count_run(
+        row_id=row_id, run_id=run_id, actor_user=user, checked_count=confirmation.checked_count,
+    )
     return _row_to_schema(row)

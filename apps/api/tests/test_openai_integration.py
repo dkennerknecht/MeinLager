@@ -1,30 +1,25 @@
+import json
+
 import pytest
 
-from app.integrations.openai import _coerce_confidence, _coerce_result_count
+from app.integrations.openai import _checked_count
+from app.models.ai import AiCountRun, AiCountRunStatus
+from app.services.ai_count_service import AiCountService
 
 
-@pytest.mark.parametrize(
-    ("value", "expected"),
-    [
-        (0, 0),
-        (5, 5),
-        (7.0, 7),
-        ("12", 12),
-    ],
-)
-def test_coerce_result_count_accepts_valid_values(value, expected):
-    assert _coerce_result_count(value) == expected
+@pytest.mark.parametrize(("photos", "check", "clear", "expected"), [
+    (["upper left", "upper middle", "upper right", "lower left"], 4, True, 4),
+    (["left", "right"], 3, True, None),
+    (["left", " Left "], 2, True, None),
+    (["left", "right"], 2, False, None),
+    (["left"], True, True, None),
+    ([], 0, True, 0),
+])
+def test_count_requires_clear_distinct_objects_and_consistent_cross_check(photos, check, clear, expected):
+    assert _checked_count(json.dumps({"object_locations": photos, "cross_check_count": check, "clear": clear})) == expected
 
 
-@pytest.mark.parametrize("value", [-1, -3.0, "abc", "3.5", None, True])
-def test_coerce_result_count_rejects_invalid_values(value):
-    with pytest.raises(ValueError):
-        _coerce_result_count(value)
-
-
-def test_coerce_confidence_handles_supported_values():
-    assert _coerce_confidence(0.5) == 0.5
-    assert _coerce_confidence("0.81234") == 0.8123
-    assert _coerce_confidence(None) is None
-    assert _coerce_confidence("invalid") is None
-    assert _coerce_confidence(3) is None
+@pytest.mark.parametrize("provider", ["opencv", "count_ml", "openai"])
+def test_legacy_and_experimental_runs_cannot_change_stock(provider):
+    run = AiCountRun(status=AiCountRunStatus.COMPLETED, result_count=33, grouped_result_json={"provider": provider})
+    assert not AiCountService.serialize_run(run)["can_apply"]

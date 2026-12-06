@@ -82,7 +82,7 @@ test("Item detail page renders dense workbench sections", () => {
   expect(screen.getByText("Bestandslage")).toBeInTheDocument();
   expect(screen.getByText("Aktive Reservierungen")).toBeInTheDocument();
   expect(screen.getByText("Verlauf")).toBeInTheDocument();
-  expect(screen.getByText("KI-Zählvorschlag per Foto")).toBeInTheDocument();
+  expect(screen.getByText("Zählvorschlag per Foto")).toBeInTheDocument();
   expect(screen.getByText(/Pflichtattribute fehlen/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Artikel bearbeiten" })).toBeInTheDocument();
 });

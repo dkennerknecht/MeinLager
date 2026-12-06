@@ -12,7 +12,7 @@ from app.core.errors import api_error
 from app.integrations.item_photo_openai import PhotoEditProviderError, edit_item_photo
 from app.models.media import ItemImage, ItemImageEdit
 from app.schemas.item_image_edits import ItemImageEditResponse
-from app.services.capture_image import normalize_capture_photo, write_capture_photo
+from app.core.images import normalize_capture_photo, write_capture_photo
 
 
 logger = logging.getLogger(__name__)

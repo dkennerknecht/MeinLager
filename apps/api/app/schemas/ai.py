@@ -1,4 +1,8 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+
+class AiCountConfirmation(BaseModel):
+    checked_count: int = Field(strict=True, ge=0)
 
 
 class AiCountResponse(BaseModel):
@@ -17,3 +21,4 @@ class AiCountRunResponse(BaseModel):
     model_version: str | None = None
     trained_at: str | None = None
     meta: dict | None = None
+    can_apply: bool = False

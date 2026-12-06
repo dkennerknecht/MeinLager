@@ -40,6 +40,8 @@ export function countInventoryRowFromImage(rowId: string, file: File, options?: 
   });
 }
 
-export function applyInventoryRowAiCountRun(rowId: string, runId: string) {
-  return apiFetch<InventorySession["rows"][number]>(`/api/v1/inventory/rows/${rowId}/ai-count-runs/${runId}/apply`, { method: "POST" });
+export function applyInventoryRowAiCountRun(rowId: string, runId: string, checkedCount: number) {
+  return apiFetch<InventorySession["rows"][number]>(`/api/v1/inventory/rows/${rowId}/ai-count-runs/${runId}/apply`, {
+    method: "POST", body: JSON.stringify({ checked_count: checkedCount }),
+  });
 }

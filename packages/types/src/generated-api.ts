@@ -1784,8 +1784,18 @@ export interface components {
             /** Role Name */
             role_name?: string | null;
         };
+        /** AiCountConfirmation */
+        AiCountConfirmation: {
+            /** Checked Count */
+            checked_count: number;
+        };
         /** AiCountRunResponse */
         AiCountRunResponse: {
+            /**
+             * Can Apply
+             * @default false
+             */
+            can_apply: boolean;
             /** Confidence */
             confidence?: number | null;
             /** Id */
@@ -5561,7 +5571,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiCountConfirmation"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -6036,7 +6050,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiCountConfirmation"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

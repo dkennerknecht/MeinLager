@@ -33,7 +33,7 @@ import { useItem, useItemHistory, useMeta } from "@/features/items/hooks";
 import { ItemImageDialog } from "@/features/items/item-image-dialog";
 import { ItemPhotoEdit } from "@/features/items/item-photo-edit";
 import type { ItemDetail } from "@/features/items/types";
-import type { AiCountRun } from "@/features/ai/types";
+import { PhotoCountPanel } from "@/features/ai/photo-count-panel";
 import { ITEM_IMAGE_MAX_COUNT, ITEM_IMAGE_MAX_FILE_SIZE_MB, validateItemImageFiles } from "@/features/items/upload-validation";
 import { cancelReservation, fetchReservationTargetSuggestions, releaseReservation } from "@/features/reservations/api";
 import { useStorageOverview } from "@/features/storage/hooks";
@@ -136,11 +136,6 @@ export default function ItemDetailPage() {
   const [reservationDraft, setReservationDraft] = useState<ReservationDraft>({ quantity: "1", target_label: "" });
   const [movementDraft, setMovementDraft] = useState<MovementDraft>({ quantity: "1", movement_type: "IN", reason: "MANUAL" });
   const [showReservationSuggestions, setShowReservationSuggestions] = useState(false);
-  const [aiFastSuggestion, setAiFastSuggestion] = useState<AiCountRun | null>(null);
-  const [aiFinalSuggestion, setAiFinalSuggestion] = useState<AiCountRun | null>(null);
-  const [aiFastError, setAiFastError] = useState<string | null>(null);
-  const [aiFinalError, setAiFinalError] = useState<string | null>(null);
-  const [aiApplyError, setAiApplyError] = useState<string | null>(null);
   const canEditItem = hasRequiredRole(session, "EDITOR");
 
   const invalidate = async () => {
@@ -261,35 +256,6 @@ export default function ItemDetailPage() {
         .map((image) => image.id);
       setImageOrder(fallbackOrder);
     }
-  });
-
-  const itemAiFastMutation = useMutation({
-    mutationFn: (file: File) => countItemFromImage(params.id, file, { provider: "opencv" }),
-    onSuccess: (result) => {
-      setAiFastSuggestion(result as AiCountRun);
-      setAiFastError(null);
-    },
-    onError: (error: Error) => setAiFastError(error.message),
-  });
-
-  const itemAiFinalMutation = useMutation({
-    mutationFn: (file: File) => countItemFromImage(params.id, file, { provider: "count_ml" }),
-    onSuccess: (result) => {
-      setAiFinalSuggestion(result as AiCountRun);
-      setAiFinalError(null);
-      setStatusMessage("Finaler KI-Zählvorschlag erstellt.");
-    },
-    onError: (error: Error) => setAiFinalError(error.message),
-  });
-
-  const applyAiCountMutation = useMutation({
-    mutationFn: (runId: string) => applyItemAiCountRun(params.id, runId),
-    onSuccess: async (result) => {
-      setAiApplyError(null);
-      setStatusMessage(result.message || "KI-Zählvorschlag übernommen.");
-      await invalidate();
-    },
-    onError: (error: Error) => setAiApplyError(error.message),
   });
 
   const reservationTargetQuery = reservationDraft.target_label.trim();
@@ -1036,66 +1002,14 @@ export default function ItemDetailPage() {
         </SectionCard>
       </div>
       {canEditItem ? (
-        <SectionCard
-          contentClassName="space-y-4"
-          description="Foto hochladen. Schnellwert kommt aus OpenCV, Finalwert aus Count-ML."
-          icon={Camera}
-          title="KI-Zählvorschlag per Foto"
-        >
-          <UploadDropzone
-            accept="image/*"
-            footer="Kamera oder Galerie, maximal 10 MB."
-            label="Foto für KI-Zählung auswählen"
-            onFile={(file) => {
-              setAiFastSuggestion(null);
-              setAiFinalSuggestion(null);
-              setAiFastError(null);
-              setAiFinalError(null);
-              setAiApplyError(null);
-              itemAiFastMutation.mutate(file);
-              itemAiFinalMutation.mutate(file);
-            }}
-          />
-          {itemAiFastMutation.isPending ? <p className="text-sm text-ink/70">Schnellwert wird berechnet...</p> : null}
-          {aiFastSuggestion ? (
-            <div className="rounded-2xl border border-border/70 bg-surface-strong/55 px-4 py-4">
-              <p className="text-sm text-ink/70">Fast (OpenCV)</p>
-              <p className="mt-1 text-base font-semibold text-ink">Erkannte Anzahl: {aiFastSuggestion.result_count ?? "-"}</p>
-              <p className="mt-1 text-sm text-ink/70">Confidence: {aiFastSuggestion.confidence ?? "-"}</p>
-            </div>
-          ) : null}
-          {aiFastError ? <p className="rounded-2xl border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger">{aiFastError}</p> : null}
-          {itemAiFinalMutation.isPending ? <p className="text-sm text-ink/70">Finalwert wird berechnet...</p> : null}
-          {aiFinalSuggestion ? (
-            <div className="rounded-2xl border border-border/70 bg-surface-strong/55 px-4 py-4">
-              <p className="text-sm text-ink/70">Final (Count-ML)</p>
-              <p className="mt-1 text-base font-semibold text-ink">Erkannte Anzahl: {aiFinalSuggestion.result_count ?? "-"}</p>
-              <p className="mt-1 text-sm text-ink/70">Confidence: {aiFinalSuggestion.confidence ?? "-"}</p>
-              <p className="mt-1 text-sm text-ink/70">Model: {aiFinalSuggestion.model_version ?? "-"}</p>
-              <p className="mt-1 text-sm text-ink/70">Trained: {aiFinalSuggestion.trained_at ?? "-"}</p>
-              <button
-                className="mt-4 rounded-2xl bg-accent px-4 py-3 text-sm font-medium text-[color:var(--app-accent-contrast)] disabled:opacity-50"
-                disabled={
-                  applyAiCountMutation.isPending ||
-                  itemAiFinalMutation.isPending ||
-                  aiFinalSuggestion.status !== "COMPLETED" ||
-                  aiFinalSuggestion.result_count === null ||
-                  aiFinalSuggestion.result_count === undefined
-                }
-                onClick={() => {
-                  if (aiFinalSuggestion.id) {
-                    applyAiCountMutation.mutate(aiFinalSuggestion.id);
-                  }
-                }}
-                type="button"
-              >
-                Übernehmen
-              </button>
-            </div>
-          ) : null}
-          {aiFinalError ? <p className="rounded-2xl border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger">{aiFinalError}</p> : null}
-          {aiApplyError ? <p className="rounded-2xl border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger">{aiApplyError}</p> : null}
-        </SectionCard>
+        <PhotoCountPanel
+          apply={async (runId, checkedCount) => {
+            await applyItemAiCountRun(params.id, runId, checkedCount);
+            await invalidate();
+          }}
+          count={(file) => countItemFromImage(params.id, file, { provider: "openai" })}
+          key={params.id}
+        />
       ) : null}
       <ItemHistory entries={historyEntries} isLoading={isHistoryLoading} />
       {isLightboxOpen && primaryImageUrl ? (

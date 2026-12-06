@@ -91,6 +91,8 @@ export async function countItemFromImage(id: string, file: File, options?: { pro
   });
 }
 
-export async function applyItemAiCountRun(id: string, runId: string) {
-  return apiFetch<ItemAiCountApplyResult>(`/api/v1/items/${id}/ai-count-runs/${runId}/apply`, { method: "POST" });
+export async function applyItemAiCountRun(id: string, runId: string, checkedCount: number) {
+  return apiFetch<ItemAiCountApplyResult>(`/api/v1/items/${id}/ai-count-runs/${runId}/apply`, {
+    method: "POST", body: JSON.stringify({ checked_count: checkedCount }),
+  });
 }

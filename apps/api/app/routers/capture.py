@@ -16,7 +16,7 @@ from app.schemas.capture import (
     CaptureTargetKind,
     CaptureTargetResponse,
 )
-from app.services.capture_image import normalize_capture_photo
+from app.core.images import normalize_capture_photo
 from app.services.capture_service import CaptureService
 
 
