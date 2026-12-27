@@ -1238,14 +1238,31 @@ def test_drawer_detail_returns_bins_and_item_storage_ids(admin_client):
     detail = admin_client.get(f"/api/v1/storage/drawers/{drawer['id']}")
     assert detail.status_code == 200, detail.text
     payload = detail.json()
+    assert payload["bin_count"] == 2
     assert [bin_entry["code"] for bin_entry in payload["bins"]] == ["1", "2"]
     assert payload["items"][0]["location_id"] == location["id"]
     assert payload["items"][0]["shelf_id"] == shelf["id"]
     assert payload["items"][0]["drawer_id"] == drawer["id"]
     assert payload["items"][0]["bin_id"] == drawer_bins[1]["id"]
 
+    adjust_url = f"/api/v1/admin/storage/drawers/{drawer['id']}/bins/adjust"
+    stale = admin_client.post(adjust_url, json={"target_count": 1, "expected_count": 0})
+    assert stale.status_code == 409, stale.text
+    assert stale.json()["error"]["code"] == "STORAGE_BIN_COUNT_CHANGED"
 
-def test_drawer_bin_reduction_sets_items_to_incoming(admin_client):
+    increased = admin_client.post(adjust_url, json={"target_count": 3, "expected_count": 2})
+    assert increased.status_code == 200, increased.text
+    expanded = admin_client.get(f"/api/v1/storage/drawers/{drawer['id']}").json()
+    assert expanded["bin_count"] == 3
+    assert [bin_entry["id"] for bin_entry in expanded["bins"][:2]] == [bin_entry["id"] for bin_entry in drawer_bins]
+    assert expanded["items"][0]["bin_id"] == drawer_bins[1]["id"]
+
+    reduced = admin_client.post(adjust_url, json={"target_count": 2, "expected_count": 3})
+    assert reduced.status_code == 200, reduced.text
+    assert reduced.json()["count"] == 2
+
+
+def test_drawer_bin_reduction_blocks_if_any_removed_bin_is_occupied(admin_client):
     meta = admin_client.get("/api/v1/meta").json()
     location = admin_client.post("/api/v1/admin/storage/locations", json={"name": "Incoming Lager", "code": "IL"}).json()
     shelf = admin_client.post("/api/v1/admin/storage/shelves", json={"location_id": location["id"], "code": "AA", "label": "Incoming-AA"}).json()
@@ -1271,21 +1288,29 @@ def test_drawer_bin_reduction_sets_items_to_incoming(admin_client):
     )
     assert item.status_code == 200, item.text
 
-    reduced = admin_client.post(f"/api/v1/admin/storage/drawers/{drawer['id']}/bins/adjust", json={"target_count": 2})
-    assert reduced.status_code == 200, reduced.text
-    assert reduced.json()["count"] == 2
+    reduced = admin_client.post(f"/api/v1/admin/storage/drawers/{drawer['id']}/bins/adjust", json={"target_count": 1})
+    assert reduced.status_code == 409, reduced.text
+    assert reduced.json()["error"]["code"] == "STORAGE_BINS_OCCUPIED"
 
     item_detail = admin_client.get(f"/api/v1/items/{item.json()['id']}")
     assert item_detail.status_code == 200
     payload = item_detail.json()
-    assert payload["status"] == "INCOMING"
-    assert payload["storage"]["shelf"] is None
-    assert payload["storage"]["drawer"] is None
-    assert payload["storage"]["bin"] is None
+    assert payload["status"] == "STORED"
+    assert payload["storage"]["drawer"]["id"] == drawer["id"]
+    assert payload["storage"]["bin"]["id"] == drawer_bins[2]["id"]
+    detail = admin_client.get(f"/api/v1/storage/drawers/{drawer['id']}").json()
+    assert detail["bins"] == drawer_bins
 
-    reduced = admin_client.post(f"/api/v1/admin/storage/drawers/{drawer['id']}/bins/adjust", json={"target_count": 1})
-    assert reduced.status_code == 200
-    assert reduced.json()["count"] == 1
+
+def test_drawer_bin_reduction_removes_highest_numeric_codes_first(admin_client):
+    location = admin_client.post("/api/v1/admin/storage/locations", json={"name": "Numeric bins"}).json()
+    shelf = admin_client.post("/api/v1/admin/storage/shelves", json={"location_id": location["id"], "code": "A"}).json()
+    drawer = admin_client.post("/api/v1/admin/storage/drawers", json={"shelf_id": shelf["id"], "code": "01"}).json()
+    adjust_url = f"/api/v1/admin/storage/drawers/{drawer['id']}/bins/adjust"
+    assert admin_client.post(adjust_url, json={"target_count": 12}).status_code == 200
+    assert admin_client.post(adjust_url, json={"target_count": 9}).status_code == 200
+    detail = admin_client.get(f"/api/v1/storage/drawers/{drawer['id']}").json()
+    assert [bin_entry["code"] for bin_entry in detail["bins"]] == [str(i) for i in range(1, 10)]
 
 
 def test_delete_location_requires_force_when_shelves_exist(admin_client):

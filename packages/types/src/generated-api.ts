@@ -2974,6 +2974,8 @@ export interface components {
              * @default
              */
             code_prefix: string | null;
+            /** Expected Count */
+            expected_count?: number | null;
             /** Target Count */
             target_count: number;
         };
@@ -3044,6 +3046,37 @@ export interface components {
             code: string;
             /** Shelf Id */
             shelf_id: string;
+        };
+        /** StorageDrawerDetailResponse */
+        StorageDrawerDetailResponse: {
+            /** Bin Count */
+            bin_count: number;
+            /**
+             * Bins
+             * @default []
+             */
+            bins: components["schemas"]["StorageBinRef"][];
+            /** Code */
+            code?: string | null;
+            /**
+             * Drawers
+             * @default []
+             */
+            drawers: components["schemas"]["StorageRef"][];
+            /** Id */
+            id: string;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["StorageContentItem"][];
+            /** Label */
+            label?: string | null;
+            /**
+             * Layout Blocks
+             * @default []
+             */
+            layout_blocks: components["schemas"]["StorageLayoutBlock"][];
         };
         /** StorageDrawerUpdate */
         StorageDrawerUpdate: {
@@ -6970,7 +7003,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StorageNodeResponse"];
+                    "application/json": components["schemas"]["StorageDrawerDetailResponse"];
                 };
             };
             /** @description Validation Error */

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Archive, ChevronDown, ChevronRight, ChevronUp, Layers3, Minus, Plus, Save, Trash2, Warehouse, X } from "lucide-react";
+import { AlertTriangle, Archive, ChevronDown, ChevronRight, ChevronUp, Layers3, Plus, Save, Trash2, Warehouse, X } from "lucide-react";
 
 import { AnchoredErrorNotice } from "@/components/ui/anchored-error-notice";
 import { PageHeader } from "@/components/ui/page-header";
@@ -11,7 +11,6 @@ import { SectionCard } from "@/components/ui/section-card";
 import { StatCard } from "@/components/ui/stat-card";
 import { cn } from "@/lib/utils";
 import {
-  adjustDrawerBinCount,
   createDrawer,
   createDrawersBulk,
   deleteDrawer,
@@ -23,6 +22,7 @@ import {
   updateLocation,
   updateShelf
 } from "@/features/storage/api";
+import { DrawerBinCountEditor } from "@/features/storage/drawer-bin-count-editor";
 import { useAdminStorageOverview } from "@/features/storage/hooks";
 import { StorageCreatePanel } from "@/features/storage/storage-create-panel";
 import { ApiRequestError } from "@/lib/api";
@@ -158,7 +158,6 @@ export default function AdminStoragePage() {
   const [openShelves, setOpenShelves] = useState<Record<string, boolean>>({});
   const [openDrawers, setOpenDrawers] = useState<Record<string, boolean>>({});
   const [newDrawerByShelf, setNewDrawerByShelf] = useState<Record<string, { code: string }>>({});
-  const [drawerBinCountEdits, setDrawerBinCountEdits] = useState<Record<string, string>>({});
   const [layoutFeedbackByShelf, setLayoutFeedbackByShelf] = useState<Record<string, string>>({});
   const [deleteIntent, setDeleteIntent] = useState<{
     type: "location" | "shelf" | "drawer";
@@ -280,15 +279,6 @@ export default function AdminStoragePage() {
     onError: handleError
   });
 
-  const adjustDrawerBinCountMutation = useMutation({
-    mutationFn: ({ id, payload }: { id: string; payload: { target_count: number; code_prefix?: string } }) => adjustDrawerBinCount(id, payload),
-    onSuccess: async () => {
-      setErrorMessage(null);
-      await refresh();
-    },
-    onError: handleError
-  });
-
   const locationDeleteMutation = useMutation({
     mutationFn: ({ id, force }: { id: string; force: boolean }) => deleteLocation(id, force),
     onSuccess: async () => {
@@ -360,15 +350,6 @@ export default function AdminStoragePage() {
       return;
     }
     drawerDeleteMutation.mutate({ id, force });
-  };
-
-  const applyDrawerBinCount = (drawerId: string, targetCount: number) => {
-    const normalized = Math.max(0, targetCount);
-    setDrawerBinCountEdits((current) => ({ ...current, [drawerId]: String(normalized) }));
-    adjustDrawerBinCountMutation.mutate({
-      id: drawerId,
-      payload: { target_count: normalized, code_prefix: "" }
-    });
   };
 
   const submitDrawerCreate = (
@@ -1018,7 +999,7 @@ export default function AdminStoragePage() {
                                           </div>
                                         ) : null}
                                         <div className="space-y-3 rounded-xl border border-border bg-surface p-4">
-                                          <div className="grid gap-3 xl:grid-cols-[minmax(120px,160px)_48px_40px_88px_40px_108px] xl:items-center">
+                                          <div className="grid gap-3 xl:grid-cols-[minmax(120px,160px)_48px] xl:items-center">
                                             <input
                                               className={inputClassName}
                                               onChange={(event) => setDrawerEdits((current) => ({ ...current, [drawer.id]: { ...drawerEdit, code: event.target.value } }))}
@@ -1039,40 +1020,8 @@ export default function AdminStoragePage() {
                                             >
                                               <Save className="h-4 w-4" />
                                             </button>
-                                            <button
-                                              aria-label="Fachanzahl reduzieren"
-                                              className="h-[46px] w-[40px] rounded-xl border border-border bg-surface-strong text-sm font-medium text-ink transition hover:border-accent/45 hover:text-accent disabled:opacity-50"
-                                              disabled={adjustDrawerBinCountMutation.isPending}
-                                              onClick={() => applyDrawerBinCount(drawer.id, Number(drawerBinCountEdits[drawer.id] ?? drawer.bins?.length ?? 0) - 1)}
-                                              type="button"
-                                            >
-                                              <Minus className="mx-auto h-4 w-4" />
-                                            </button>
-                                            <input
-                                              className={inputClassName}
-                                              inputMode="numeric"
-                                              onChange={(event) => setDrawerBinCountEdits((current) => ({ ...current, [drawer.id]: event.target.value }))}
-                                              placeholder="0"
-                                              value={drawerBinCountEdits[drawer.id] ?? String(drawer.bins?.length ?? 0)}
-                                            />
-                                            <button
-                                              aria-label="Fachanzahl erhöhen"
-                                              className="h-[46px] w-[40px] rounded-xl border border-border bg-surface-strong text-sm font-medium text-ink transition hover:border-accent/45 hover:text-accent disabled:opacity-50"
-                                              disabled={adjustDrawerBinCountMutation.isPending}
-                                              onClick={() => applyDrawerBinCount(drawer.id, Number(drawerBinCountEdits[drawer.id] ?? drawer.bins?.length ?? 0) + 1)}
-                                              type="button"
-                                            >
-                                              <Plus className="mx-auto h-4 w-4" />
-                                            </button>
-                                            <button
-                                              className="h-[46px] rounded-xl border border-border bg-surface-strong px-3 text-sm font-medium text-ink transition hover:border-accent/45 hover:text-accent disabled:opacity-50"
-                                              disabled={adjustDrawerBinCountMutation.isPending}
-                                              onClick={() => applyDrawerBinCount(drawer.id, Number(drawerBinCountEdits[drawer.id] ?? drawer.bins?.length ?? 0))}
-                                              type="button"
-                                            >
-                                              Anwenden
-                                            </button>
                                           </div>
+                                          <DrawerBinCountEditor count={drawer.bins?.length ?? 0} drawerId={drawer.id} />
                                           <div className="flex min-h-[32px] items-center justify-between gap-3">
                                             <div className="flex flex-wrap gap-2">
                                               {drawer.bins?.length ? (

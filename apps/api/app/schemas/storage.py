@@ -82,6 +82,7 @@ class StorageBinUpdate(BaseModel):
 class StorageBinCountAdjust(BaseModel):
     target_count: int
     code_prefix: str | None = ""
+    expected_count: int | None = None
 
 
 class StorageContentItem(BaseModel):
@@ -110,6 +111,10 @@ class StorageNodeResponse(BaseModel):
     drawers: list[StorageRef] = []
     bins: list[StorageBinRef] = []
     items: list[StorageContentItem] = []
+
+
+class StorageDrawerDetailResponse(StorageNodeResponse):
+    bin_count: int
 
 
 class StorageLocationDetailShelf(BaseModel):

@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { Minus, PackageOpen, Plus } from "lucide-react";
+import { PackageOpen } from "lucide-react";
 import { useParams } from "next/navigation";
 import Image from "next/image";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -12,7 +12,7 @@ import { SectionCard } from "@/components/ui/section-card";
 import { NotFoundPanel } from "@/components/ui/not-found-panel";
 import { CaptureStartLink } from "@/features/capture/capture-access";
 import { updateItem } from "@/features/items/api";
-import { adjustDrawerBinCount } from "@/features/storage/api";
+import { DrawerBinCountEditor } from "@/features/storage/drawer-bin-count-editor";
 import { FreeBinActions } from "@/features/storage/free-bin-actions";
 import { useDrawer } from "@/features/storage/hooks";
 import { getApiUrl } from "@/lib/env";
@@ -20,46 +20,9 @@ import { isNotFoundError } from "@/lib/api";
 
 export default function DrawerPage() {
   const params = useParams<{ id: string }>();
-  const { data, isLoading, error } = useDrawer(params.id);
+  const { data: drawer, isLoading, error } = useDrawer(params.id);
   const queryClient = useQueryClient();
-  const [binTarget, setBinTarget] = useState("");
   const [message, setMessage] = useState<string | null>(null);
-  const drawer = data as {
-    code?: string;
-    bin_count?: number;
-    bins?: Array<{ id: string; code?: string | null }>;
-    items?: Array<{
-      item_id: string;
-      item_name: string;
-      manufacturer?: string | null;
-      title_image_url?: string | null;
-      location_id?: string | null;
-      shelf_id?: string | null;
-      drawer_id?: string | null;
-      bin_id?: string | null;
-      bin_code?: string | null;
-      storage_path?: string | null;
-    }>;
-  } | undefined;
-
-  const currentBinCount = drawer?.bin_count ?? 0;
-
-  useEffect(() => {
-    setBinTarget(String(currentBinCount));
-  }, [currentBinCount]);
-
-  const adjustMutation = useMutation({
-    mutationFn: (targetCount: number) => adjustDrawerBinCount(params.id, { target_count: targetCount, code_prefix: "" }),
-    onSuccess: async (response) => {
-      setMessage(`Fachanzahl angepasst. ${response.count} Fächer aktiv. Betroffene Artikel wurden auf Eingehend gesetzt.`);
-      setBinTarget(String(response.count));
-      await queryClient.invalidateQueries({ queryKey: ["drawer", params.id] });
-      await queryClient.invalidateQueries({ queryKey: ["shelf"] });
-      await queryClient.invalidateQueries({ queryKey: ["items"] });
-    },
-    onError: (error: Error) => setMessage(error.message),
-  });
-
   const moveItemMutation = useMutation({
     mutationFn: ({
       item,
@@ -98,12 +61,6 @@ export default function DrawerPage() {
     onError: (error: Error) => setMessage(error.message),
   });
 
-  const applyBinTarget = (value: number) => {
-    const normalized = Math.max(0, value);
-    setBinTarget(String(normalized));
-    adjustMutation.mutate(normalized);
-  };
-
   if (isLoading && !drawer) {
     return <p>Lade Schublade...</p>;
   }
@@ -132,42 +89,7 @@ export default function DrawerPage() {
         <div className="space-y-3">
           <FreeBinActions bins={drawer?.bins} id={params.id} items={drawer?.items} kind="drawer" />
           <div className="space-y-3 rounded-xl border border-border bg-surface-strong p-4">
-            <div className="flex flex-wrap items-end gap-2">
-              <label className="min-w-[120px] flex-1 space-y-1.5">
-                <span className="text-xs font-medium uppercase tracking-[0.18em] text-ink/48">Fachanzahl</span>
-                <input
-                  className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm text-ink outline-hidden transition focus:border-accent/45 focus:bg-surface-strong"
-                  inputMode="numeric"
-                  min="0"
-                  onChange={(event) => setBinTarget(event.target.value)}
-                  type="number"
-                  value={binTarget || String(currentBinCount)}
-                />
-              </label>
-              <button
-                className="inline-flex h-[50px] w-[44px] items-center justify-center rounded-xl border border-border bg-surface text-ink transition hover:border-accent/45 hover:text-accent"
-                onClick={() => applyBinTarget((Number(binTarget || currentBinCount) || 0) - 1)}
-                type="button"
-              >
-                <Minus className="h-4 w-4" />
-              </button>
-              <button
-                className="inline-flex h-[50px] w-[44px] items-center justify-center rounded-xl border border-border bg-surface text-ink transition hover:border-accent/45 hover:text-accent"
-                onClick={() => applyBinTarget((Number(binTarget || currentBinCount) || 0) + 1)}
-                type="button"
-              >
-                <Plus className="h-4 w-4" />
-              </button>
-              <button
-                className="rounded-xl bg-accent px-4 py-3 text-sm font-medium text-accent-contrast shadow-sm transition hover:opacity-95 disabled:opacity-50"
-                disabled={adjustMutation.isPending}
-                onClick={() => applyBinTarget(Number(binTarget || currentBinCount) || 0)}
-                type="button"
-              >
-                Anwenden
-              </button>
-            </div>
-            <p className="text-xs text-ink/58">Wenn Fächer reduziert werden, verlieren betroffene Artikel ihre genaue Platzzuweisung und wechseln auf Eingehend.</p>
+            <DrawerBinCountEditor count={drawer.bins.length} drawerId={params.id} key={params.id} />
             {message ? (
               <div
                 className={

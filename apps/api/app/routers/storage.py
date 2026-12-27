@@ -11,6 +11,7 @@ from app.schemas.storage import (
     StorageLocationDetailResponse,
     StorageDrawerBulkCreate,
     StorageDrawerCreate,
+    StorageDrawerDetailResponse,
     StorageDrawerUpdate,
     StorageLocationCreate,
     StorageLocationUpdate,
@@ -39,9 +40,9 @@ def shelf_detail(shelf_id: str, db: Session = Depends(get_db), _=Depends(require
     return StorageNodeResponse(**StorageService(db).get_shelf_contents(shelf_id))
 
 
-@router.get("/storage/drawers/{drawer_id}", response_model=StorageNodeResponse)
+@router.get("/storage/drawers/{drawer_id}", response_model=StorageDrawerDetailResponse)
 def drawer_detail(drawer_id: str, db: Session = Depends(get_db), _=Depends(require_role("VIEWER"))):
-    return StorageNodeResponse(**StorageService(db).get_drawer_contents(drawer_id))
+    return StorageDrawerDetailResponse(**StorageService(db).get_drawer_contents(drawer_id))
 
 
 @router.get("/admin/storage/overview", response_model=AdminStorageOverviewResponse)
@@ -124,11 +125,11 @@ def update_bin(bin_id: str, payload: StorageBinUpdate, db: Session = Depends(get
 
 @router.post("/admin/storage/shelves/{shelf_id}/bins/adjust")
 def adjust_shelf_bin_count(shelf_id: str, payload: StorageBinCountAdjust, db: Session = Depends(get_db), _=Depends(require_role("ADMINISTRATOR"))):
-    bins = StorageService(db).adjust_bin_count(shelf_id=shelf_id, target_count=payload.target_count, code_prefix=payload.code_prefix)
+    bins = StorageService(db).adjust_bin_count(shelf_id=shelf_id, **payload.model_dump())
     return {"count": len(bins)}
 
 
 @router.post("/admin/storage/drawers/{drawer_id}/bins/adjust")
 def adjust_drawer_bin_count(drawer_id: str, payload: StorageBinCountAdjust, db: Session = Depends(get_db), _=Depends(require_role("ADMINISTRATOR"))):
-    bins = StorageService(db).adjust_bin_count(drawer_id=drawer_id, target_count=payload.target_count, code_prefix=payload.code_prefix)
+    bins = StorageService(db).adjust_bin_count(drawer_id=drawer_id, **payload.model_dump())
     return {"count": len(bins)}

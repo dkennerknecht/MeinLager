@@ -610,6 +610,7 @@ class StorageService:
         shelf_id: str | None = None,
         drawer_id: str | None = None,
         code_prefix: str | None = "",
+        expected_count: int | None = None,
     ) -> list[StorageBin]:
         if target_count < 0:
             raise api_error(400, "STORAGE_BIN_COUNT_INVALID", "Target bin count must be zero or greater.")
@@ -617,8 +618,13 @@ class StorageService:
         self._lock_bin_scope(shelf_id, drawer_id)
 
         prefix = (code_prefix or "").strip()
-        bins = sorted(self._list_bins_for_scope(shelf_id=shelf_id, drawer_id=drawer_id), key=lambda bin_entry: (bin_entry.code, bin_entry.created_at, bin_entry.id))
+        bins = sorted(self._list_bins_for_scope(shelf_id=shelf_id, drawer_id=drawer_id), key=self._bin_sort_key)
         current_count = len(bins)
+        if expected_count is not None and current_count != expected_count:
+            raise api_error(
+                409, "STORAGE_BIN_COUNT_CHANGED",
+                "Die Fachanzahl wurde inzwischen geändert. Prüfe die aktuelle Anzahl und versuche es erneut.",
+            )
 
         if target_count > current_count:
             existing_codes = {bin_entry.code for bin_entry in bins}
@@ -634,28 +640,24 @@ class StorageService:
                 existing_codes.add(code)
                 next_index += 1
             if current_count == 0 and drawer_id and bins:
-                first_bin = sorted(bins, key=lambda bin_entry: (int(bin_entry.code) if str(bin_entry.code).isdigit() else 10_000, str(bin_entry.code)))[0]
+                first_bin = min(bins, key=self._bin_sort_key)
                 for assignment in self.repo.list_assignments(drawer_ids=[drawer_id]):
                     if assignment.bin_id is None:
                         assignment.bin_id = first_bin.id
                         if assignment.item:
                             assignment.item.status = "STORED"
         elif target_count < current_count:
-            remove_count = current_count - target_count
-            bins_to_remove = list(reversed(bins))[:remove_count]
-            assignments = self.repo.list_assignments()
-            remove_ids = {str(bin_entry.id) for bin_entry in bins_to_remove}
-            for assignment in assignments:
-                if assignment.bin_id and str(assignment.bin_id) in remove_ids:
-                    assignment.shelf_id = None
-                    assignment.drawer_id = None
-                    assignment.bin_id = None
-                    if assignment.item:
-                        assignment.item.status = "INCOMING"
+            bins_to_remove = bins[target_count:]
+            occupied_ids = self.repo.occupied_bin_ids([bin_entry.id for bin_entry in bins_to_remove])
+            if occupied_ids:
+                codes = ", ".join(bin_entry.code for bin_entry in bins_to_remove if bin_entry.id in occupied_ids)
+                raise api_error(
+                    409, "STORAGE_BINS_OCCUPIED",
+                    f"Belegte Fächer können nicht entfernt werden: {codes}. Ordne die Artikel zuerst um.",
+                )
             for bin_entry in bins_to_remove:
                 self.db.delete(bin_entry)
-            self.db.flush()
-            bins = sorted(self._list_bins_for_scope(shelf_id=shelf_id, drawer_id=drawer_id), key=lambda bin_entry: (bin_entry.code, bin_entry.created_at, bin_entry.id))
+            bins = bins[:target_count]
 
         self.db.commit()
         return bins

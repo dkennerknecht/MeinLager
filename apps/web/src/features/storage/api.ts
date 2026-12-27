@@ -1,3 +1,4 @@
+import type { ApiSchema } from "@meinlager/types";
 import { apiFetch } from "@/lib/api";
 
 export function fetchStorageOverview() {
@@ -17,7 +18,7 @@ export function fetchShelf(id: string) {
 }
 
 export function fetchDrawer(id: string) {
-  return apiFetch(`/api/v1/storage/drawers/${id}`);
+  return apiFetch<ApiSchema<"StorageDrawerDetailResponse">>(`/api/v1/storage/drawers/${id}`);
 }
 
 export function createLocation(payload: { name: string; code?: string }) {
@@ -72,6 +73,6 @@ export function adjustShelfBinCount(id: string, payload: { target_count: number;
   return apiFetch<{ count: number }>(`/api/v1/admin/storage/shelves/${id}/bins/adjust`, { method: "POST", body: JSON.stringify(payload) });
 }
 
-export function adjustDrawerBinCount(id: string, payload: { target_count: number; code_prefix?: string }) {
+export function adjustDrawerBinCount(id: string, payload: ApiSchema<"StorageBinCountAdjust">) {
   return apiFetch<{ count: number }>(`/api/v1/admin/storage/drawers/${id}/bins/adjust`, { method: "POST", body: JSON.stringify(payload) });
 }

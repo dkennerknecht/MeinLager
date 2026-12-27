@@ -66,6 +66,11 @@ class StorageRepository:
             stmt = stmt.where(ItemStorageAssignment.shelf_id.in_(shelf_ids))
         return list(self.db.scalars(stmt).unique().all())
 
+    def occupied_bin_ids(self, bin_ids: Collection[str]) -> set[str]:
+        bin_id = ItemStorageAssignment.bin_id
+        stmt = select(bin_id).where(bin_id.in_(bin_ids)).distinct()
+        return {value for value in self.db.scalars(stmt) if value is not None}
+
     def get_shelf(self, shelf_id: str) -> StorageShelf | None:
         return self.db.scalar(select(StorageShelf).where(StorageShelf.id == shelf_id))
 

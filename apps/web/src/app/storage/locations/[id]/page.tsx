@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Layers3, Link2, Minus, PackageOpen, Plus, Search } from "lucide-react";
+import { Layers3, Link2, PackageOpen, Search } from "lucide-react";
 
 import { DataRow } from "@/components/ui/data-row";
 import { NotFoundPanel } from "@/components/ui/not-found-panel";
@@ -13,7 +13,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
 import { updateItem } from "@/features/items/api";
 import { useItems } from "@/features/items/hooks";
-import { adjustDrawerBinCount } from "@/features/storage/api";
+import { DrawerBinCountEditor } from "@/features/storage/drawer-bin-count-editor";
 import { FreeBinActions } from "@/features/storage/free-bin-actions";
 import { compareStorageCodes, getShelfGroupCode } from "@/features/storage/grouping";
 import { useStorageLocation } from "@/features/storage/hooks";
@@ -93,7 +93,6 @@ export default function StorageLocationPage() {
   const [selectedDrawerId, setSelectedDrawerId] = useState<string | null>(null);
   const [assignQuery, setAssignQuery] = useState("");
   const [assignmentMessage, setAssignmentMessage] = useState<string | null>(null);
-  const [binTarget, setBinTarget] = useState("");
   const [selectedBinId, setSelectedBinId] = useState<string | null>(null);
   const selectedShelfGroup = (searchParams.get("group") ?? "").trim().toUpperCase();
 
@@ -202,7 +201,6 @@ export default function StorageLocationPage() {
   useEffect(() => {
     setAssignmentMessage(null);
     setAssignQuery("");
-    setBinTarget(selectedDrawer?.bin_count != null ? String(selectedDrawer.bin_count) : "0");
     setSelectedBinId(selectedDrawer?.bins?.[0]?.id ?? null);
   }, [selectedDrawer?.id, selectedDrawer?.bin_count, selectedDrawer?.bins]);
 
@@ -254,20 +252,6 @@ export default function StorageLocationPage() {
     onError: (error: Error) => setAssignmentMessage(error.message),
   });
 
-  const adjustBinsMutation = useMutation({
-    mutationFn: (targetCount: number) => adjustDrawerBinCount(selectedDrawerId!, { target_count: targetCount, code_prefix: "" }),
-    onSuccess: async (response) => {
-      setAssignmentMessage(`Fachanzahl angepasst. ${response.count} Fächer aktiv.`);
-      setBinTarget(String(response.count));
-      await queryClient.invalidateQueries({ queryKey: ["storage-location", params.id] });
-      if (selectedDrawerId) {
-        await queryClient.invalidateQueries({ queryKey: ["drawer", selectedDrawerId] });
-      }
-      await queryClient.invalidateQueries({ queryKey: ["items"] });
-    },
-    onError: (error: Error) => setAssignmentMessage(error.message),
-  });
-
   const moveItemMutation = useMutation({
     mutationFn: ({ item, binId }: { item: LocationItem; binId: string | null }) =>
       updateItem(item.item_id, {
@@ -305,15 +289,6 @@ export default function StorageLocationPage() {
     },
     onError: (error: Error) => setAssignmentMessage(error.message),
   });
-
-  const applyBinTarget = (value: number) => {
-    if (!selectedDrawerId) {
-      return;
-    }
-    const normalized = Math.max(0, value);
-    setBinTarget(String(normalized));
-    adjustBinsMutation.mutate(normalized);
-  };
 
   const toggleDrawer = (drawerId: string) => {
     setSelectedDrawerId((current) => (current === drawerId ? null : drawerId));
@@ -518,39 +493,9 @@ export default function StorageLocationPage() {
                         </select>
                       </>
                     ) : null}
-                    <span className="px-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-ink/48">Fächer</span>
-                    <input
-                      className="w-[84px] rounded-xl border border-border bg-surface px-3 py-3 text-center text-sm text-ink outline-hidden transition focus:border-accent/45 focus:bg-surface-strong"
-                      inputMode="numeric"
-                      min="0"
-                      onChange={(event) => setBinTarget(event.target.value)}
-                      type="number"
-                      value={binTarget}
-                    />
-                    <button
-                      className="inline-flex h-[46px] w-[42px] items-center justify-center rounded-xl border border-border bg-surface text-ink transition hover:border-accent/45 hover:text-accent"
-                      onClick={() => applyBinTarget((Number(binTarget || selectedDrawer.bin_count || 0) || 0) - 1)}
-                      type="button"
-                    >
-                      <Minus className="h-4 w-4" />
-                    </button>
-                    <button
-                      className="inline-flex h-[46px] w-[42px] items-center justify-center rounded-xl border border-border bg-surface text-ink transition hover:border-accent/45 hover:text-accent"
-                      onClick={() => applyBinTarget((Number(binTarget || selectedDrawer.bin_count || 0) || 0) + 1)}
-                      type="button"
-                    >
-                      <Plus className="h-4 w-4" />
-                    </button>
-                    <button
-                      className="rounded-xl bg-accent px-4 py-3 text-sm font-medium text-accent-contrast shadow-sm transition hover:opacity-95 disabled:opacity-50"
-                      disabled={adjustBinsMutation.isPending}
-                      onClick={() => applyBinTarget(Number(binTarget || selectedDrawer.bin_count || 0) || 0)}
-                      type="button"
-                    >
-                      Anwenden
-                    </button>
                   </div>
                 </div>
+                <DrawerBinCountEditor count={selectedDrawer.bins?.length ?? selectedDrawer.bin_count ?? 0} drawerId={selectedDrawer.id} key={selectedDrawer.id} />
                 {assignmentMessage ? (
                   <div
                     className={cn(
